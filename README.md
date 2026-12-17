@@ -69,7 +69,7 @@ Toate setările sunt variabile de mediu; vezi [.env.example](.env.example).
 | Variabilă | Implicit | Ce face |
 | --- | --- | --- |
 | `DATABASE_URL` | — | conexiunea PostgreSQL (obligatorie) |
-| `PUBLIC_URL` | `http://localhost:8080` | adresa aplicației; din ea se fac linkurile pentru clienți |
+| `PUBLIC_URL` | `http://localhost:8080` | adresa aplicației; din ea se fac linkurile de invitație și de Telegram |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | — | primul admin, creat doar când baza nu are utilizatori |
 | `TELEGRAM_BOT_TOKEN` | gol | tokenul botului; gol = fără notificări |
 | `APP_TIMEZONE` | `Europe/Chisinau` | fusul orar pentru „azi”, întârzieri și rezumatul dimineții |
