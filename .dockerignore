@@ -1,0 +1,4 @@
+**/node_modules
+backend/internal/web/dist/*
+.git
+.env

@@ -1,0 +1,246 @@
+// Types mirror the JSON of the Go API (backend/internal/store and api).
+
+export type Stage = "tz" | "production" | "deploy" | "testing" | "handover";
+export const STAGES: Stage[] = ["tz", "production", "deploy", "testing", "handover"];
+export type TaskStatus = "proposed" | "todo" | "in_progress" | "done" | "rejected";
+export type ProjectStatus = "active" | "paused" | "done";
+export type ProjectKind = "site" | "app" | "other";
+export type FileKind = "contract" | "tz" | "attachment";
+
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+  is_developer: boolean;
+  lang: "ro" | "ru" | "en";
+  telegram_linked: boolean;
+  created_at: string;
+}
+
+export interface Settings {
+  day_capacity_minutes: number;
+  timezone: string;
+  today: string;
+  telegram_enabled: boolean;
+  telegram_bot: string;
+  public_url: string;
+}
+
+export interface Client {
+  id: number;
+  name: string;
+  company: string;
+  country: string;
+  email: string;
+  phone: string;
+  notes: string;
+  telegram_allowed: boolean;
+  telegram_linked: boolean;
+  project_count: number;
+}
+
+export interface Project {
+  id: number;
+  client_id: number | null;
+  client_name: string | null;
+  name: string;
+  kind: ProjectKind;
+  country: string;
+  description: string;
+  deadline: string | null;
+  price_cents: number;
+  currency: string;
+  payment_due: string | null;
+  stage: Stage;
+  status: ProjectStatus;
+  paid_cents: number;
+  remaining_cents: number;
+  tasks_total: number;
+  tasks_done: number;
+  minutes_total: number;
+  minutes_done: number;
+  progress: number;
+  late_tasks: number;
+  open_questions: number;
+  proposals: number;
+}
+
+export interface Task {
+  id: number;
+  project_id: number;
+  project_name: string;
+  title: string;
+  description: string;
+  stage: Stage;
+  status: TaskStatus;
+  estimate_minutes: number;
+  deadline: string | null;
+  planned_date: string | null;
+  assignee_id: number | null;
+  assignee_name: string | null;
+  sort_order: number;
+  done_at: string | null;
+  proposed_by: string | null;
+  comment_count: number;
+  file_count: number;
+  late: boolean;
+}
+
+export interface Payment {
+  id: number;
+  project_id: number;
+  kind: "advance" | "payment";
+  amount_cents: number;
+  paid_on: string;
+  note: string;
+}
+
+export interface ShareLink {
+  id: number;
+  project_id: number;
+  client_name: string | null;
+  token: string;
+  access: "propose" | "view";
+  label: string;
+  revoked_at: string | null;
+  created_at: string;
+}
+
+export interface FileInfo {
+  id: number;
+  project_id: number;
+  task_id: number | null;
+  kind: FileKind;
+  name: string;
+  mime: string;
+  size_bytes: number;
+  uploaded_by: string | null;
+  created_at: string;
+}
+
+export interface Message {
+  id: number;
+  project_id: number;
+  project_name: string;
+  task_id: number | null;
+  task_title: string | null;
+  author_name: string;
+  from_client: boolean;
+  body: string;
+  is_question: boolean;
+  resolved: boolean;
+  created_at: string;
+}
+
+export interface ProjectDetail {
+  project: Project;
+  tasks: Task[];
+  payments: Payment[];
+  shares: ShareLink[];
+  files: FileInfo[];
+  messages: Message[];
+}
+
+export interface TaskDetail {
+  task: Task;
+  messages: Message[];
+  files: FileInfo[];
+}
+
+export interface DayLoad {
+  date: string;
+  minutes: number;
+  tasks: number;
+}
+
+export interface Planning {
+  capacity_minutes: number;
+  today: string;
+  days: DayLoad[];
+  planned: Task[];
+  backlog: Task[];
+  late: Task[];
+}
+
+export interface Debt {
+  project_id: number;
+  project_name: string;
+  client_name: string | null;
+  currency: string;
+  price_cents: number;
+  paid_cents: number;
+  remaining_cents: number;
+  payment_due: string | null;
+  overdue: boolean;
+}
+
+export interface Dashboard {
+  today: string;
+  capacity_minutes: number;
+  today_tasks: Task[];
+  late: Task[];
+  projects: Project[];
+  questions: number;
+  proposals: number;
+  debts: Debt[];
+}
+
+export interface Inbox {
+  proposals: Task[];
+  questions: Message[];
+}
+
+export interface ReportDay {
+  date: string;
+  planned_minutes: number;
+  planned_tasks: number;
+  done_tasks: number;
+  done_minutes: number;
+  late_tasks: number;
+}
+
+export interface Report {
+  from: string;
+  to: string;
+  days: ReportDay[];
+  done_tasks: Task[];
+  late_tasks: Task[];
+  debts: Debt[];
+  received_cents: Record<string, number>;
+}
+
+export interface PortalTask {
+  id: number;
+  title: string;
+  description: string;
+  stage: Stage;
+  status: TaskStatus;
+  estimate_minutes: number;
+  planned_date: string | null;
+  mine: boolean;
+}
+
+export interface PortalMessage {
+  id: number;
+  author_name: string;
+  from_client: boolean;
+  body: string;
+  created_at: string;
+}
+
+export interface Portal {
+  access: "propose" | "view";
+  client_name: string | null;
+  project_name: string;
+  kind: ProjectKind;
+  stage: Stage;
+  status: ProjectStatus;
+  deadline: string | null;
+  progress: number;
+  tasks_total: number;
+  tasks_done: number;
+  tasks: PortalTask[];
+  messages: PortalMessage[];
+  telegram_allowed: boolean;
+  telegram_linked: boolean;
+}

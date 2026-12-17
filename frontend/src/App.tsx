@@ -1,0 +1,107 @@
+import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Loading, Logo } from "./components/ui";
+import { LANGS, useI18n, type DictKey } from "./i18n";
+import { api } from "./lib/api";
+import { useAuth } from "./lib/auth";
+import { useInbox } from "./lib/queries";
+import { ClientsPage } from "./pages/Clients";
+import { DashboardPage } from "./pages/Dashboard";
+import { InboxPage } from "./pages/Inbox";
+import { LoginPage } from "./pages/Login";
+import { PlanningPage } from "./pages/Planning";
+import { PortalPage } from "./pages/Portal";
+import { ProjectPage } from "./pages/Project";
+import { ProjectsPage } from "./pages/Projects";
+import { ReportsPage } from "./pages/Reports";
+import { SettingsPage } from "./pages/Settings";
+
+export function App() {
+  const location = useLocation();
+  // The client portal is public and has its own layout.
+  if (location.pathname.startsWith("/c/")) {
+    return (
+      <Routes>
+        <Route path="/c/:token" element={<PortalPage />} />
+      </Routes>
+    );
+  }
+  return <AdminApp />;
+}
+
+function AdminApp() {
+  const { user, loading } = useAuth();
+  if (loading) return <Loading />;
+  if (!user) return <LoginPage />;
+  return (
+    <div className="app">
+      <Sidebar />
+      <main className="main">
+        <Routes>
+          <Route path="/" element={<DashboardPage />} />
+          <Route path="/planning" element={<PlanningPage />} />
+          <Route path="/projects" element={<ProjectsPage />} />
+          <Route path="/projects/:id" element={<ProjectPage />} />
+          <Route path="/clients" element={<ClientsPage />} />
+          <Route path="/inbox" element={<InboxPage />} />
+          <Route path="/reports" element={<ReportsPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </main>
+    </div>
+  );
+}
+
+const NAV: { to: string; key: DictKey; icon: string }[] = [
+  { to: "/", key: "navToday", icon: "☀" },
+  { to: "/planning", key: "navPlanning", icon: "▦" },
+  { to: "/projects", key: "navProjects", icon: "◧" },
+  { to: "/clients", key: "navClients", icon: "☺" },
+  { to: "/inbox", key: "navInbox", icon: "✉" },
+  { to: "/reports", key: "navReports", icon: "▤" },
+  { to: "/settings", key: "navSettings", icon: "⚙" },
+];
+
+function Sidebar() {
+  const { t, lang, setLang } = useI18n();
+  const { user, logout, refresh } = useAuth();
+  const inbox = useInbox();
+  const pending = (inbox.data?.proposals.length ?? 0) + (inbox.data?.questions.length ?? 0);
+  return (
+    <aside className="sidebar">
+      <div className="logo">
+        <Logo size={1.05} />
+      </div>
+      {NAV.map((n) => (
+        <NavLink key={n.to} to={n.to} end={n.to === "/"} className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
+          <span className="icon">{n.icon}</span>
+          {t(n.key)}
+          {n.to === "/inbox" && pending > 0 && <span className="badge">{pending}</span>}
+        </NavLink>
+      ))}
+      <div className="sidebar-foot">
+        <div className="seg" role="group" aria-label={t("language")}>
+          {LANGS.map((l) => (
+            <button
+              key={l.code}
+              className={lang === l.code ? "on" : ""}
+              onClick={() => {
+                setLang(l.code);
+                // Remember the choice on the account, so it follows the user to other devices.
+                void api.patch("/api/auth/me", { lang: l.code }).then(refresh);
+              }}
+            >
+              {l.label}
+            </button>
+          ))}
+        </div>
+        <div className="sidebar-user">
+          <span className="ellipsis">{user?.name}</span>
+          <button className="btn sm ghost" style={{ color: "#c9c9c4" }} onClick={() => void logout()}>
+            {t("logout")}
+          </button>
+        </div>
+      </div>
+    </aside>
+  );
+}

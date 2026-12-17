@@ -1,0 +1,28 @@
+# Runs the whole app locally: docker compose up --build, then open http://localhost:8080
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: bnb
+      POSTGRES_PASSWORD: bnb
+      POSTGRES_DB: bnb
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bnb"]
+      interval: 3s
+      retries: 20
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://bnb:bnb@db:5432/bnb?sslmode=disable
+
+volumes:
+  db:

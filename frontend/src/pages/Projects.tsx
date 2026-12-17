@@ -1,0 +1,103 @@
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { ProjectForm } from "../components/ProjectForm";
+import { Empty, Loading, ProgressBar, StageBadge } from "../components/ui";
+import { useI18n } from "../i18n";
+import { fmtDate, fmtMoney } from "../lib/format";
+import { useProjects } from "../lib/queries";
+import type { ProjectStatus } from "../lib/types";
+
+export function ProjectsPage() {
+  const { t, locale } = useI18n();
+  const projects = useProjects();
+  const navigate = useNavigate();
+  const [creating, setCreating] = useState(false);
+  const [filter, setFilter] = useState<ProjectStatus | "all">("active");
+  const [q, setQ] = useState("");
+  if (!projects.data) return <Loading />;
+  const needle = q.trim().toLowerCase();
+  const list = projects.data.filter(
+    (p) =>
+      (filter === "all" || p.status === filter) &&
+      (!needle || p.name.toLowerCase().includes(needle) || (p.client_name ?? "").toLowerCase().includes(needle)),
+  );
+  return (
+    <>
+      <div className="page-head">
+        <h1>{t("projects")}</h1>
+        <div className="seg">
+          {(["active", "paused", "done", "all"] as const).map((s) => (
+            <button key={s} className={filter === s ? "on" : ""} onClick={() => setFilter(s)}>
+              {s === "all" ? t("all") : t(`pstatus_${s}`)}
+            </button>
+          ))}
+        </div>
+        <span className="spacer" />
+        <input className="input" style={{ width: 220 }} placeholder={t("search")} value={q} onChange={(e) => setQ(e.target.value)} />
+        <button className="btn primary" onClick={() => setCreating(true)}>
+          + {t("newProject")}
+        </button>
+      </div>
+      <div className="card" style={{ padding: 0 }}>
+        {list.length === 0 ? (
+          <Empty>{t("noProjects")}</Empty>
+        ) : (
+          <table className="table">
+            <thead>
+              <tr>
+                <th>{t("projectName")}</th>
+                <th>{t("client")}</th>
+                <th>{t("stage")}</th>
+                <th style={{ width: 170 }}>{t("progress")}</th>
+                <th>{t("deadline")}</th>
+                <th className="num">{t("price")}</th>
+                <th className="num">{t("remaining")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((p) => (
+                <tr key={p.id} className="click" onClick={() => navigate(`/projects/${p.id}`)}>
+                  <td>
+                    <div className="strong">{p.name}</div>
+                    <div className="row small muted" style={{ gap: 6 }}>
+                      {t(`kind_${p.kind}`)}
+                      {p.country && ` · ${p.country}`}
+                      {p.late_tasks > 0 && <span className="badge red">{p.late_tasks} {t("late")}</span>}
+                      {p.open_questions + p.proposals > 0 && <span className="badge amber">✉ {p.open_questions + p.proposals}</span>}
+                    </div>
+                  </td>
+                  <td>{p.client_name ?? <span className="muted">{t("noClient")}</span>}</td>
+                  <td>
+                    <StageBadge stage={p.stage} />
+                  </td>
+                  <td>
+                    <div className="row">
+                      <div style={{ flex: 1 }}>
+                        <ProgressBar value={p.progress} />
+                      </div>
+                      <span className="small strong" style={{ width: 34, textAlign: "right" }}>
+                        {p.progress}%
+                      </span>
+                    </div>
+                  </td>
+                  <td className="nowrap">{fmtDate(p.deadline, locale)}</td>
+                  <td className="num nowrap">{fmtMoney(p.price_cents, p.currency, locale)}</td>
+                  <td className="num nowrap">
+                    {p.remaining_cents > 0 ? (
+                      <span className={p.payment_due && p.payment_due < new Date().toISOString().slice(0, 10) ? "badge red" : ""}>
+                        {fmtMoney(p.remaining_cents, p.currency, locale)}
+                      </span>
+                    ) : (
+                      <span className="badge green">✓</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+      {creating && <ProjectForm onClose={() => setCreating(false)} />}
+    </>
+  );
+}
