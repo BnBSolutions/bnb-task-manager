@@ -84,7 +84,14 @@ export function ProjectsPage() {
                       </span>
                     </div>
                   </td>
-                  <td className="nowrap">{p.deadline ? fmtDate(p.deadline, locale) : <span className="muted">{t("noDeadline")}</span>}</td>
+                  <td className="nowrap">
+                    {p.deadline ? fmtDate(p.deadline, locale) : <span className="muted">{t("noDeadline")}</span>}
+                    {p.late && (
+                      <div style={{ marginTop: 4 }}>
+                        <span className="badge red">{t("projectLate")}</span>
+                      </div>
+                    )}
+                  </td>
                   <td className="num nowrap">
                     {p.price_cents > 0 && <div>{fmtMoney(p.price_cents, p.currency, locale)}</div>}
                     {p.monthly_cents > 0 && <div className={p.price_cents > 0 ? "small muted" : ""}>{`${fmtMoney(p.monthly_cents, p.currency, locale)}${t("perMonth")}`}</div>}

@@ -86,6 +86,7 @@ export interface Project {
   minutes_done: number;
   progress: number;
   late_tasks: number;
+  late: boolean;
   open_questions: number;
   proposals: number;
 }

@@ -329,4 +329,5 @@ export const ru: Dict = {
   addPartnerDeal: "Добавить договорённость",
   partnerDealHint: "Например: получаем 100 USD каждый месяц. Оплаченные месяцы отмечаются ниже.",
   noPartnerDeals: "С этим партнёром договорённостей нет.",
+  projectLate: "Проект просрочен",
 };

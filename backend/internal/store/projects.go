@@ -40,6 +40,7 @@ type Project struct {
 	MinutesDone    int       `json:"minutes_done"`
 	Progress       int       `json:"progress"`
 	LateTasks      int       `json:"late_tasks"`
+	Late           bool      `json:"late"` // active, deadline passed, not handed over yet
 	OpenQuestions  int       `json:"open_questions"`
 	Proposals      int       `json:"proposals"`
 }
@@ -51,7 +52,8 @@ const projectSelect = `SELECT p.id, p.client_id, c.name, p.name, p.kinds, p.own_
 	COALESCE(pay.paid, 0),
 	COALESCE(t.total, 0), COALESCE(t.done, 0), COALESCE(t.minutes_total, 0), COALESCE(t.minutes_done, 0),
 	COALESCE(t.late, 0), COALESCE(t.proposals, 0),
-	(SELECT count(*) FROM messages m WHERE m.project_id = p.id AND m.is_question AND NOT m.resolved)
+	(SELECT count(*) FROM messages m WHERE m.project_id = p.id AND m.is_question AND NOT m.resolved),
+	COALESCE(p.deadline < $1::date AND p.status = 'active' AND p.stage NOT IN ('handover', 'maintenance'), false)
 FROM projects p
 LEFT JOIN clients c ON c.id = p.client_id
 LEFT JOIN LATERAL (SELECT sum(amount_cents) AS paid FROM payments WHERE project_id = p.id) pay ON true
@@ -70,7 +72,7 @@ func scanProject(row pgx.Row) (Project, error) {
 	err := row.Scan(&p.ID, &p.ClientID, &p.ClientName, &p.Name, &p.Kinds, &p.OwnProduct, &p.Country, &p.Description,
 		&p.Deadline, &p.PriceCents, &p.Currency, &p.PaymentDue, &p.Stage, &p.Status, &p.CreatedAt, &p.UpdatedAt,
 		&p.PaidCents, &p.TasksTotal, &p.TasksDone, &p.MinutesTotal, &p.MinutesDone, &p.LateTasks, &p.Proposals,
-		&p.OpenQuestions)
+		&p.OpenQuestions, &p.Late)
 	if err != nil {
 		return p, mapErr(err)
 	}

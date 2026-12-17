@@ -358,6 +358,7 @@ export const ro = {
   addPartnerDeal: "Adaugă o înțelegere",
   partnerDealHint: "De exemplu: primim 100 USD în fiecare lună. Bifezi lunile achitate mai jos.",
   noPartnerDeals: "Nicio înțelegere cu acest partener.",
+  projectLate: "Proiect întârziat",
 };
 
 export type Dict = typeof ro;

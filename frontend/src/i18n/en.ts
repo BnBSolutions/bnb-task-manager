@@ -329,4 +329,5 @@ export const en: Dict = {
   addPartnerDeal: "Add a deal",
   partnerDealHint: "For example: we receive 100 USD every month. Mark the paid months below.",
   noPartnerDeals: "No deals with this partner.",
+  projectLate: "Project late",
 };

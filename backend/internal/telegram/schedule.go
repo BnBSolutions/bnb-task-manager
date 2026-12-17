@@ -39,7 +39,58 @@ func (n *Notifier) runDaily(ctx context.Context, now time.Time) {
 	}
 	n.sendMorning(ctx, today)
 	n.sendLate(ctx, today)
+	n.sendProjectDeadlines(ctx, today)
 	n.sendOverdue(ctx, today)
+}
+
+// soonDays is how many days before a project's deadline the heads-up goes out.
+const soonDays = 3
+
+// sendProjectDeadlines warns once when a project's deadline is a few days
+// away, and once a week while a project is past its deadline and not yet
+// handed over.
+func (n *Notifier) sendProjectDeadlines(ctx context.Context, today string) {
+	projects, err := n.store.ListProjects(ctx, today, "")
+	if err != nil {
+		n.log.Error("project deadlines", "err", err)
+		return
+	}
+	now, err := time.Parse(time.DateOnly, today)
+	if err != nil {
+		return
+	}
+	admins := n.admins(ctx, 0, CatReminders)
+	for _, p := range projects {
+		key, tpl := deadlineNotice(p, now)
+		if key == "" {
+			continue
+		}
+		if first, err := n.store.MarkNotified(ctx, key); err != nil || !first {
+			continue
+		}
+		n.fanOut(ctx, admins, func(l string) string {
+			return fmt.Sprintf(text(l, tpl), esc(p.Name), *p.Deadline, stageName(l, p.Stage))
+		})
+	}
+}
+
+// deadlineNotice says which deadline notice a project is due today, if any:
+// a weekly "late" while it is past its deadline, or one "soon" a few days
+// before. The key makes each notice go out only once.
+func deadlineNotice(p store.Project, now time.Time) (key, tpl string) {
+	if p.Deadline == nil {
+		return "", ""
+	}
+	today := now.Format(time.DateOnly)
+	soon := now.AddDate(0, 0, soonDays).Format(time.DateOnly)
+	deadline := *p.Deadline
+	switch {
+	case p.Late:
+		return fmt.Sprintf("project_late:%d:%s:%s", p.ID, deadline, weekKey(today)), "project_late"
+	case p.Status == "active" && deadline >= today && deadline <= soon && p.Stage != "handover" && p.Stage != "maintenance":
+		return fmt.Sprintf("project_soon:%d:%s", p.ID, deadline), "project_soon"
+	}
+	return "", ""
 }
 
 func (n *Notifier) sendMorning(ctx context.Context, today string) {
@@ -52,6 +103,17 @@ func (n *Notifier) sendMorning(ctx context.Context, today string) {
 	if err != nil {
 		n.log.Error("morning summary late", "err", err)
 		return
+	}
+	projects, err := n.store.ListProjects(ctx, today, "")
+	if err != nil {
+		n.log.Error("morning summary projects", "err", err)
+		return
+	}
+	lateProjects := 0
+	for _, p := range projects {
+		if p.Late {
+			lateProjects++
+		}
 	}
 	minutes := 0
 	for _, t := range tasks {
@@ -75,6 +137,9 @@ func (n *Notifier) sendMorning(ctx context.Context, today string) {
 		}
 		if len(late) > 0 {
 			b.WriteString("\n\n" + fmt.Sprintf(text(l, "morning_late"), len(late)))
+		}
+		if lateProjects > 0 {
+			b.WriteString("\n" + fmt.Sprintf(text(l, "morning_late_projects"), lateProjects))
 		}
 		return b.String()
 	})

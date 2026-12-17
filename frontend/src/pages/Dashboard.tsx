@@ -125,8 +125,8 @@ export function DashboardPage() {
                     <span>{p.client_name ?? t("noClient")}</span>
                     <span className="spacer" />
                     {p.deadline && (
-                      <span>
-                        {t("deadline")}: {fmtDate(p.deadline, locale)}
+                      <span className={p.late ? "badge red" : undefined}>
+                        {p.late ? t("projectLate") : t("deadline")}: {fmtDate(p.deadline, locale)}
                       </span>
                     )}
                   </div>

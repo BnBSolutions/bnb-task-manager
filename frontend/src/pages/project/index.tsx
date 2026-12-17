@@ -81,12 +81,12 @@ export function ProjectPage() {
             {p.tasks_done}/{p.tasks_total} · {fmt(p.minutes_done)} / {fmt(p.minutes_total)}
           </div>
         </div>
-        <div className={`stat${p.late_tasks ? " alert" : ""}`}>
+        <div className={`stat${p.late || p.late_tasks ? " alert" : ""}`}>
           <div className="v" style={{ fontSize: 20 }}>
             {p.deadline ? fmtDate(p.deadline, locale) : t("noDeadline")}
           </div>
           <div className="l">
-            {t("deadline")}
+            {p.late ? t("projectLate") : t("deadline")}
             {p.late_tasks > 0 && ` · ${p.late_tasks} ${t("late")}`}
           </div>
         </div>
