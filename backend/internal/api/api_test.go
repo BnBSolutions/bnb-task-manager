@@ -213,6 +213,57 @@ func TestFullFlow(t *testing.T) {
 		t.Fatalf("report wrong: %+v", rep)
 	}
 
+	// Partners: a referral partner brings a client, a product partner holds a share.
+	if partner.PartnerType == nil || *partner.PartnerType != "referral" {
+		t.Fatalf("partner type default: %+v", partner)
+	}
+	var owner store.Client
+	c.do("POST", "/api/clients", map[string]any{"name": "Co-owner", "kind": "partner", "partner_type": "product"}, 201, &owner)
+	c.do("POST", "/api/clients", map[string]any{"name": "x", "kind": "partner", "partner_type": "boss"}, 400, nil)
+	c.do("PATCH", fmt_("/api/clients/%d", cl.ID), map[string]any{"referred_by": partner.ID}, 200, &cl)
+	if cl.ReferredByName == nil || *cl.ReferredByName != "Dev Studio" {
+		t.Fatalf("referred_by not saved: %+v", cl)
+	}
+	c.do("PATCH", fmt_("/api/clients/%d", cl.ID), map[string]any{"referred_by": cl.ID}, 400, nil)
+	c.do("PATCH", fmt_("/api/clients/%d", partner.ID), map[string]any{"referred_by": cl.ID}, 400, nil) // not a partner
+	var commission, share store.Deal
+	c.do("POST", fmt_("/api/projects/%d/deals", p.ID), map[string]any{"partner_id": partner.ID, "mode": "percent", "percent": 10}, 201, &commission)
+	if commission.DueCents != 4000 || commission.RemainingCents != 4000 { // 10% of the 400 paid so far
+		t.Fatalf("commission wrong: %+v", commission)
+	}
+	c.do("POST", fmt_("/api/projects/%d/deals", p.ID), map[string]any{"partner_id": cl.ID, "mode": "owe", "amount_cents": 5}, 400, nil)
+	c.do("POST", fmt_("/api/projects/%d/deals", p.ID), map[string]any{"partner_id": owner.ID, "mode": "receive"}, 400, nil)
+	c.do("POST", fmt_("/api/projects/%d/deals", p.ID), map[string]any{"partner_id": owner.ID, "mode": "receive", "amount_cents": 15000}, 201, &share)
+	c.do("POST", fmt_("/api/deals/%d/payments", share.ID), map[string]any{"amount_cents": 5000}, 201, nil)
+	c.do("POST", fmt_("/api/deals/%d/payments", commission.ID), map[string]any{"amount_cents": 0}, 400, nil)
+	c.do("PATCH", fmt_("/api/projects/%d", p.ID), map[string]any{"own_product": true}, 200, nil)
+	var pd api.ProjectDetail
+	c.do("GET", fmt_("/api/projects/%d", p.ID), nil, 200, &pd)
+	if !pd.Project.OwnProduct || len(pd.Deals) != 2 {
+		t.Fatalf("project deals: %+v", pd.Deals)
+	}
+	c.do("GET", fmt_("/api/clients/%d", owner.ID), nil, 200, &owner)
+	if owner.Receive["EUR"] != 10000 || len(owner.Owe) != 0 {
+		t.Fatalf("owner balance: %+v", owner)
+	}
+	c.do("PATCH", fmt_("/api/deals/%d", share.ID), map[string]any{"mode": "percent", "percent": 50}, 200, &share)
+	if share.AmountCents != 0 || share.DueCents != 20000 || share.RemainingCents != 15000 {
+		t.Fatalf("deal update: %+v", share)
+	}
+	var deals []store.Deal
+	c.do("GET", fmt_("/api/clients/%d/deals", partner.ID), nil, 200, &deals)
+	if len(deals) != 1 || deals[0].ProjectName != "ACME site" {
+		t.Fatalf("partner deals: %+v", deals)
+	}
+	c.do("GET", "/api/reports?from="+yesterday+"&to="+today, nil, 200, &rep)
+	if len(rep.PartnerDeals) != 2 {
+		t.Fatalf("report partner deals: %+v", rep.PartnerDeals)
+	}
+	c.do("PATCH", fmt_("/api/clients/%d", owner.ID), map[string]any{"kind": "client"}, 200, &owner)
+	if owner.PartnerType != nil {
+		t.Fatalf("client kept partner type: %+v", owner)
+	}
+
 	// File upload and download.
 	var buf bytes.Buffer
 	mw := multipart.NewWriter(&buf)

@@ -69,6 +69,7 @@ export function useInvalidateWork() {
       qc.invalidateQueries({ queryKey: keys.inbox }),
       qc.invalidateQueries({ queryKey: ["report"] }),
       qc.invalidateQueries({ queryKey: keys.clients }),
+      qc.invalidateQueries({ queryKey: ["client-deals"] }),
     ]);
 }
 

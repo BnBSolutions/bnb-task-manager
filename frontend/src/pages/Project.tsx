@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { FileList, UploadButton } from "../components/Files";
+import { ProjectPartners } from "../components/Partners";
 import { ProjectForm } from "../components/ProjectForm";
 import { TaskModal } from "../components/TaskModal";
 import { TaskRow } from "../components/TaskRow";
@@ -14,7 +15,7 @@ import { fmtDate, fmtDateTime, fmtMoney, parseMoney } from "../lib/format";
 import { keys, useInvalidateWork, useProject, useSettings } from "../lib/queries";
 import { STAGES, type ProjectDetail, type Stage } from "../lib/types";
 
-type Tab = "tasks" | "files" | "payments" | "messages" | "links";
+type Tab = "tasks" | "files" | "payments" | "partners" | "messages" | "links";
 
 export function ProjectPage() {
   const id = Number(useParams().id);
@@ -50,7 +51,9 @@ export function ProjectPage() {
         <div>
           <h1>{p.name}</h1>
           <div className="sub">
-            {p.client_name ?? t("noClient")} · {kinds(p.kinds)}
+            {p.own_product && <span className="badge dark" style={{ marginRight: 6 }}>{t("ownProduct")}</span>}
+            {p.client_name ? `${p.client_name} · ` : p.own_product ? "" : `${t("noClient")} · `}
+            {kinds(p.kinds)}
             {p.country && ` · ${p.country}`} · {t(`pstatus_${p.status}`)}
           </div>
         </div>
@@ -119,6 +122,7 @@ export function ProjectPage() {
             ["tasks", "tabTasks", p.proposals],
             ["files", "tabFiles", 0],
             ["payments", "tabPayments", 0],
+            ["partners", "tabPartners", 0],
             ["messages", "tabMessages", openQuestions],
             ["links", "tabLinks", 0],
           ] as [Tab, DictKey, number][]
@@ -138,6 +142,7 @@ export function ProjectPage() {
           <ChargesCard detail={detail.data} />
         </>
       )}
+      {tab === "partners" && <ProjectPartners detail={detail.data} />}
       {tab === "messages" && <MessagesTab detail={detail.data} />}
       {tab === "links" && <LinksTab detail={detail.data} />}
 

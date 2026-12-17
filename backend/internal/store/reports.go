@@ -40,6 +40,7 @@ type Report struct {
 	DoneTasks     []Task           `json:"done_tasks"`
 	LateTasks     []Task           `json:"late_tasks"`
 	Debts         []Debt           `json:"debts"`
+	PartnerDeals  []Deal           `json:"partner_deals"` // deals with money still to settle
 	ReceivedCents map[string]int64 `json:"received_cents"`
 }
 
@@ -89,6 +90,9 @@ func (s *Store) BuildReport(ctx context.Context, today, from, to, tz string, ass
 		return r, err
 	}
 
+	if r.PartnerDeals, err = s.openDeals(ctx); err != nil {
+		return r, err
+	}
 	if r.Debts, err = s.Debts(ctx, today); err != nil {
 		return r, err
 	}

@@ -19,6 +19,7 @@ export function ProjectForm({ project, onClose }: { project?: Project; onClose: 
     name: project?.name ?? "",
     client_id: project?.client_id ?? null,
     kinds: project?.kinds ?? (["site"] as ProjectKind[]),
+    own_product: project?.own_product ?? false,
     country: project?.country ?? "",
     description: project?.description ?? "",
     deadline: project?.deadline ?? "",
@@ -39,6 +40,7 @@ export function ProjectForm({ project, onClose }: { project?: Project; onClose: 
         name: f.name.trim(),
         client_id: f.client_id,
         kinds: f.kinds,
+        own_product: f.own_product,
         country: f.country.trim(),
         description: f.description,
         deadline: f.deadline || null,
@@ -82,7 +84,7 @@ export function ProjectForm({ project, onClose }: { project?: Project; onClose: 
                 <option key={c.id} value={c.id}>
                   {c.name}
                   {c.company ? ` · ${c.company}` : ""}
-                  {c.kind === "partner" ? ` (${t("clientKind_partner")})` : ""}
+                  {c.kind === "partner" ? ` (${t("clientKind_partner")}${c.partner_type ? ` · ${t(`partnerType_${c.partner_type}`)}` : ""})` : ""}
                 </option>
               ))}
             </select>
@@ -97,6 +99,10 @@ export function ProjectForm({ project, onClose }: { project?: Project; onClose: 
               ))}
             </div>
           </Field>
+          <label className="check full" title={t("ownProductHint")}>
+            <input type="checkbox" checked={f.own_product} onChange={(e) => set("own_product", e.target.checked)} />
+            {t("ownProduct")} <span className="muted small">— {t("ownProductHint")}</span>
+          </label>
           <Field label={t("country")}>
             <input className="input" value={f.country} onChange={(e) => set("country", e.target.value)} />
           </Field>

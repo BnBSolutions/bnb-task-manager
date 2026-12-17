@@ -27,9 +27,18 @@ export interface Settings {
   public_url: string;
 }
 
+export type PartnerType = "product" | "referral";
+export type DealMode = "receive" | "owe" | "percent";
+
 export interface Client {
   id: number;
   kind: ClientKind;
+  partner_type: PartnerType | null;
+  referred_by: number | null;
+  referred_by_name: string | null;
+  referral_count: number;
+  receive: Record<string, number>;
+  owe: Record<string, number>;
   name: string;
   company: string;
   country: string;
@@ -47,6 +56,7 @@ export interface Project {
   client_name: string | null;
   name: string;
   kinds: ProjectKind[];
+  own_product: boolean;
   country: string;
   description: string;
   deadline: string | null;
@@ -164,6 +174,7 @@ export interface ProjectDetail {
   payments: Payment[];
   charges: MonthlyCharge[];
   months: ChargeMonth[];
+  deals: Deal[];
   shares: ShareLink[];
   files: FileInfo[];
   messages: Message[];
@@ -235,6 +246,7 @@ export interface Report {
   done_tasks: Task[];
   late_tasks: Task[];
   debts: Debt[];
+  partner_deals: Deal[];
   received_cents: Record<string, number>;
 }
 
@@ -272,4 +284,32 @@ export interface Portal {
   messages: PortalMessage[];
   telegram_allowed: boolean;
   telegram_linked: boolean;
+}
+
+export interface DealPayment {
+  id: number;
+  deal_id: number;
+  amount_cents: number;
+  paid_on: string;
+  note: string;
+}
+
+export interface Deal {
+  id: number;
+  project_id: number;
+  project_name: string;
+  own_product: boolean;
+  currency: string;
+  partner_id: number;
+  partner_name: string;
+  partner_type: PartnerType | null;
+  mode: DealMode;
+  amount_cents: number;
+  percent: number;
+  note: string;
+  project_paid_cents: number;
+  due_cents: number;
+  paid_cents: number;
+  remaining_cents: number;
+  payments: DealPayment[];
 }

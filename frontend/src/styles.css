@@ -299,3 +299,16 @@ a.stat:hover { border-color: var(--ink-2); }
   .card { break-inside: avoid; }
   body, :root { background: #fff; }
 }
+
+/* Partners */
+.split { display: flex; height: 34px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line-2); font-size: 12.5px; font-weight: 650; }
+.split > div { display: flex; align-items: center; padding: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.split .seg-us { background: var(--ink); color: #fff; }
+.split .seg-partner { background: var(--surface); }
+.split .seg-partner + .seg-partner { border-left: 1px solid var(--line-2); }
+.deal { border: 1px solid var(--line); border-radius: 9px; padding: 12px 14px; }
+.deal-sums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+.deal-sums .l { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; font-weight: 600; }
+.deal-sums .v { font-size: 17px; font-weight: 700; margin-top: 2px; }
+.amber-text { color: var(--amber); }
+.balance { display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; }

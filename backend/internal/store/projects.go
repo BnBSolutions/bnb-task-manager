@@ -17,6 +17,7 @@ type Project struct {
 	ClientName     *string   `json:"client_name"`
 	Name           string    `json:"name"`
 	Kinds          []string  `json:"kinds"`
+	OwnProduct     bool      `json:"own_product"`
 	Country        string    `json:"country"`
 	Description    string    `json:"description"`
 	Deadline       *string   `json:"deadline"`
@@ -44,7 +45,7 @@ type Project struct {
 }
 
 // projectSelect needs $1 = today's local date (YYYY-MM-DD).
-const projectSelect = `SELECT p.id, p.client_id, c.name, p.name, p.kinds, p.country, p.description,
+const projectSelect = `SELECT p.id, p.client_id, c.name, p.name, p.kinds, p.own_product, p.country, p.description,
 	` + "to_char(p.deadline, 'YYYY-MM-DD')" + `, p.price_cents, p.currency, ` + "to_char(p.payment_due, 'YYYY-MM-DD')" + `,
 	p.stage, p.status, p.created_at, p.updated_at,
 	COALESCE(pay.paid, 0),
@@ -66,7 +67,7 @@ LEFT JOIN LATERAL (
 
 func scanProject(row pgx.Row) (Project, error) {
 	var p Project
-	err := row.Scan(&p.ID, &p.ClientID, &p.ClientName, &p.Name, &p.Kinds, &p.Country, &p.Description,
+	err := row.Scan(&p.ID, &p.ClientID, &p.ClientName, &p.Name, &p.Kinds, &p.OwnProduct, &p.Country, &p.Description,
 		&p.Deadline, &p.PriceCents, &p.Currency, &p.PaymentDue, &p.Stage, &p.Status, &p.CreatedAt, &p.UpdatedAt,
 		&p.PaidCents, &p.TasksTotal, &p.TasksDone, &p.MinutesTotal, &p.MinutesDone, &p.LateTasks, &p.Proposals,
 		&p.OpenQuestions)
@@ -146,6 +147,7 @@ type ProjectInput struct {
 	ClientID    Opt[int64]    `json:"client_id"`
 	Name        Opt[string]   `json:"name"`
 	Kinds       Opt[[]string] `json:"kinds"`
+	OwnProduct  Opt[bool]     `json:"own_product"`
 	Country     Opt[string]   `json:"country"`
 	Description Opt[string]   `json:"description"`
 	Deadline    Opt[string]   `json:"deadline"`
@@ -174,10 +176,10 @@ func (s *Store) CreateProject(ctx context.Context, in ProjectInput) (int64, erro
 
 	var id int64
 	err := s.pool.QueryRow(ctx, `INSERT INTO projects
-		(client_id, name, kinds, country, description, deadline, price_cents, currency, payment_due, stage, status)
-		VALUES ($1, $2, $3, $4, $5, $6::date, $7, $8, $9::date, $10, $11) RETURNING id`,
+		(client_id, name, kinds, country, description, deadline, price_cents, currency, payment_due, stage, status, own_product)
+		VALUES ($1, $2, $3, $4, $5, $6::date, $7, $8, $9::date, $10, $11, $12) RETURNING id`,
 		in.ClientID.Value, val(in.Name), kinds, val(in.Country), val(in.Description), in.Deadline.Value,
-		val(in.PriceCents), currency, in.PaymentDue.Value, stage, status).Scan(&id)
+		val(in.PriceCents), currency, in.PaymentDue.Value, stage, status, val(in.OwnProduct)).Scan(&id)
 	return id, mapErr(err)
 }
 
@@ -187,6 +189,7 @@ func (s *Store) UpdateProject(ctx context.Context, id int64, in ProjectInput) er
 	addOpt(&u, "client_id", in.ClientID)
 	addReq(&u, "name", in.Name)
 	addReq(&u, "kinds", in.Kinds)
+	addReq(&u, "own_product", in.OwnProduct)
 	addReq(&u, "country", in.Country)
 	addReq(&u, "description", in.Description)
 	addOpt(&u, "deadline", in.Deadline)

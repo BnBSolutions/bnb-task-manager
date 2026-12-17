@@ -40,7 +40,7 @@ func (s *Server) handleCreateClient(w http.ResponseWriter, r *http.Request, _ st
 		s.fail(w, r, err)
 		return
 	}
-	if err := firstErr(checkRequired("name", in.Name, true), checkEnum("kind", in.Kind, clientKinds)); err != nil {
+	if err := s.validateClient(r.Context(), in, 0); err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -63,7 +63,7 @@ func (s *Server) handleUpdateClient(w http.ResponseWriter, r *http.Request, _ st
 		s.fail(w, r, err)
 		return
 	}
-	if err := firstErr(checkRequired("name", in.Name, false), checkEnum("kind", in.Kind, clientKinds)); err != nil {
+	if err := s.validateClient(r.Context(), in, id); err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -105,6 +105,7 @@ type ProjectDetail struct {
 	Payments []store.Payment       `json:"payments"`
 	Charges  []store.MonthlyCharge `json:"charges"`
 	Months   []store.ChargeMonth   `json:"months"`
+	Deals    []store.Deal          `json:"deals"`
 	Shares   []store.ShareLink     `json:"shares"`
 	Files    []store.File          `json:"files"`
 	Messages []store.Message       `json:"messages"`
@@ -128,6 +129,9 @@ func (s *Server) handleGetProject(w http.ResponseWriter, r *http.Request, _ stor
 		}
 		if err == nil {
 			d.Months, err = s.store.ChargeMonths(ctx, today, id)
+		}
+		if err == nil {
+			d.Deals, err = s.store.ListDeals(ctx, store.DealFilter{ProjectID: id})
 		}
 		if err == nil {
 			if d.Shares, err = s.store.ListShareLinks(ctx, id); err == nil {

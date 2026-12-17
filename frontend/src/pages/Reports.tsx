@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { DealsTable } from "../components/Partners";
 import { Link } from "react-router-dom";
 import { Empty, Loading, useMinutes } from "../components/ui";
 import { useI18n } from "../i18n";
@@ -210,6 +211,13 @@ function ReportBody({ from, to, assignee }: { from: string; to: string; assignee
             </tbody>
           </table>
         )}
+      </div>
+
+      <div className="card" style={{ marginTop: 16 }}>
+        <div className="card-head">
+          <h2>{t("partnerSettlements")}</h2>
+        </div>
+        <DealsTable deals={r.partner_deals ?? []} showPartner />
       </div>
     </>
   );

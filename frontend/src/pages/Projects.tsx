@@ -59,7 +59,10 @@ export function ProjectsPage() {
               {list.map((p) => (
                 <tr key={p.id} className="click" onClick={() => navigate(`/projects/${p.id}`)}>
                   <td>
-                    <div className="strong">{p.name}</div>
+                    <div className="strong">
+                      {p.name}
+                      {p.own_product && <span className="badge dark" style={{ marginLeft: 6 }}>{t("ownProduct")}</span>}
+                    </div>
                     <div className="row small muted" style={{ gap: 6 }}>
                       {kinds(p.kinds)}
                       {p.country && ` · ${p.country}`}
@@ -67,7 +70,7 @@ export function ProjectsPage() {
                       {p.open_questions + p.proposals > 0 && <span className="badge amber">✉ {p.open_questions + p.proposals}</span>}
                     </div>
                   </td>
-                  <td>{p.client_name ?? <span className="muted">{t("noClient")}</span>}</td>
+                  <td>{p.client_name ?? <span className="muted">{p.own_product ? "—" : t("noClient")}</span>}</td>
                   <td>
                     <StageBadge stage={p.stage} />
                   </td>
