@@ -19,9 +19,14 @@ func (s *Server) validateClient(ctx context.Context, in store.ClientInput, id in
 	if err := firstErr(
 		checkRequired("name", in.Name, id == 0),
 		checkEnum("kind", in.Kind, clientKinds),
-		checkEnum("partner_type", in.PartnerType, partnerTypes),
 	); err != nil {
 		return err
+	}
+	// null partner_type is fine: the form sends it for clients.
+	if in.PartnerType.Value != nil {
+		if err := checkEnum("partner_type", in.PartnerType, partnerTypes); err != nil {
+			return err
+		}
 	}
 	if in.ReferredBy.Set && in.ReferredBy.Value != nil {
 		ref := *in.ReferredBy.Value

@@ -220,6 +220,11 @@ func TestFullFlow(t *testing.T) {
 	var owner store.Client
 	c.do("POST", "/api/clients", map[string]any{"name": "Co-owner", "kind": "partner", "partner_type": "product"}, 201, &owner)
 	c.do("POST", "/api/clients", map[string]any{"name": "x", "kind": "partner", "partner_type": "boss"}, 400, nil)
+	// What the form sends for a plain client.
+	var plain store.Client
+	c.do("POST", "/api/clients", map[string]any{"name": "Plain", "kind": "client", "partner_type": nil, "referred_by": nil,
+		"company": "", "country": "", "email": "", "phone": "", "notes": "", "telegram_allowed": false}, 201, &plain)
+	c.do("PATCH", fmt_("/api/clients/%d", plain.ID), map[string]any{"name": "Plain", "kind": "client", "partner_type": nil, "referred_by": nil}, 200, nil)
 	c.do("PATCH", fmt_("/api/clients/%d", cl.ID), map[string]any{"referred_by": partner.ID}, 200, &cl)
 	if cl.ReferredByName == nil || *cl.ReferredByName != "Dev Studio" {
 		t.Fatalf("referred_by not saved: %+v", cl)
