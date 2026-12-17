@@ -18,7 +18,7 @@ export function ProjectForm({ project, onClose }: { project?: Project; onClose: 
   const [f, setF] = useState({
     name: project?.name ?? "",
     client_id: project?.client_id ?? null,
-    kind: project?.kind ?? ("site" as ProjectKind),
+    kinds: project?.kinds ?? (["site"] as ProjectKind[]),
     country: project?.country ?? "",
     description: project?.description ?? "",
     deadline: project?.deadline ?? "",
@@ -30,13 +30,15 @@ export function ProjectForm({ project, onClose }: { project?: Project; onClose: 
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
   const price = parseMoney(f.price);
+  const toggleKind = (k: ProjectKind) =>
+    set("kinds", f.kinds.includes(k) ? f.kinds.filter((x) => x !== k) : [...f.kinds, k]);
 
   const save = useMutation({
     mutationFn: () => {
       const body = {
         name: f.name.trim(),
         client_id: f.client_id,
-        kind: f.kind,
+        kinds: f.kinds,
         country: f.country.trim(),
         description: f.description,
         deadline: f.deadline || null,
@@ -73,25 +75,27 @@ export function ProjectForm({ project, onClose }: { project?: Project; onClose: 
           <Field label={t("projectName")} full>
             <input className="input" value={f.name} onChange={(e) => set("name", e.target.value)} required autoFocus />
           </Field>
-          <Field label={t("client")}>
+          <Field label={t("clientOrPartner")}>
             <select className="input" value={f.client_id ?? ""} onChange={(e) => onClient(e.target.value ? Number(e.target.value) : null)}>
               <option value="">{t("noClient")}</option>
               {clients.data?.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                   {c.company ? ` · ${c.company}` : ""}
+                  {c.kind === "partner" ? ` (${t("clientKind_partner")})` : ""}
                 </option>
               ))}
             </select>
           </Field>
-          <Field label={t("kind")}>
-            <select className="input" value={f.kind} onChange={(e) => set("kind", e.target.value as ProjectKind)}>
+          <Field label={t("kindsHint")}>
+            <div className="row" style={{ height: 36, gap: 14 }}>
               {(["site", "app", "other"] as const).map((k) => (
-                <option key={k} value={k}>
+                <label key={k} className="check">
+                  <input type="checkbox" checked={f.kinds.includes(k)} onChange={() => toggleKind(k)} />
                   {t(`kind_${k}`)}
-                </option>
+                </label>
               ))}
-            </select>
+            </div>
           </Field>
           <Field label={t("country")}>
             <input className="input" value={f.country} onChange={(e) => set("country", e.target.value)} />
@@ -112,6 +116,7 @@ export function ProjectForm({ project, onClose }: { project?: Project; onClose: 
           <Field label={t("paymentDue")}>
             <input className="input" type="date" value={f.payment_due} onChange={(e) => set("payment_due", e.target.value)} />
           </Field>
+          <div className="full small muted">{t("monthlyHint")}</div>
           <Field label={t("stage")}>
             <select className="input" value={f.stage} onChange={(e) => set("stage", e.target.value as Stage)}>
               {STAGES.map((s) => (
@@ -139,7 +144,7 @@ export function ProjectForm({ project, onClose }: { project?: Project; onClose: 
           <button type="button" className="btn" onClick={onClose}>
             {t("cancel")}
           </button>
-          <button className="btn primary" disabled={save.isPending || !f.name.trim() || price === null}>
+          <button className="btn primary" disabled={save.isPending || !f.name.trim() || price === null || f.kinds.length === 0}>
             {project ? t("save") : t("create")}
           </button>
         </div>

@@ -196,7 +196,10 @@ function ReportBody({ from, to, assignee }: { from: string; to: string; assignee
                   <td>
                     <Link to={`/projects/${d.project_id}`}>{d.project_name}</Link>
                   </td>
-                  <td className="num">{fmtMoney(d.price_cents, d.currency, locale)}</td>
+                  <td className="num">
+                    {fmtMoney(d.price_cents, d.currency, locale)}
+                    {d.monthly_cents > 0 && <div className="small muted">{`${fmtMoney(d.monthly_cents, d.currency, locale)}${t("perMonth")}`}</div>}
+                  </td>
                   <td className="num">{fmtMoney(d.paid_cents, d.currency, locale)}</td>
                   <td className="num strong">{fmtMoney(d.remaining_cents, d.currency, locale)}</td>
                   <td>

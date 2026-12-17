@@ -238,3 +238,9 @@ export function CopyButton({ text }: { text: string }) {
     </button>
   );
 }
+
+/** "Site + Aplicație" from a project's kinds. */
+export function useKinds() {
+  const { t } = useI18n();
+  return (kinds: string[]) => kinds.map((k) => t(`kind_${k}` as DictKey)).join(" + ");
+}

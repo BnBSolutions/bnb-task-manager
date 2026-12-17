@@ -102,16 +102,23 @@ func TestFullFlow(t *testing.T) {
 	c.do("POST", "/api/auth/login", map[string]string{"email": "ion@example.com", "password": "wrong-pass"}, 401, nil)
 	c.do("POST", "/api/auth/login", map[string]string{"email": "ION@example.com", "password": "secret-pass"}, 200, nil)
 
-	var cl store.Client
+	var cl, partner store.Client
+	c.do("POST", "/api/clients", map[string]any{"name": "Dev Studio", "kind": "partner"}, 201, &partner)
+	if partner.Kind != "partner" {
+		t.Fatalf("partner kind = %q", partner.Kind)
+	}
+	c.do("POST", "/api/clients", map[string]any{"name": "x", "kind": "boss"}, 400, nil)
 	c.do("POST", "/api/clients", map[string]any{"name": "ACME", "country": "MD", "telegram_allowed": true}, 201, &cl)
 
 	var p store.Project
-	c.do("POST", "/api/projects", map[string]any{"name": "ACME site", "client_id": cl.ID, "price_cents": 100000,
+	c.do("POST", "/api/projects", map[string]any{"name": "ACME site", "client_id": cl.ID, "price_cents": 100000, "kinds": []string{"site", "app", "site"},
 		"deadline": "2027-01-31", "payment_due": "2020-01-01"}, 201, &p)
-	if p.Stage != "tz" || p.RemainingCents != 100000 {
+	if p.Stage != "tz" || p.RemainingCents != 100000 || strings.Join(p.Kinds, ",") != "site,app" || cl.Kind != "client" {
 		t.Fatalf("unexpected project %+v", p)
 	}
 	c.do("POST", "/api/projects", map[string]any{"name": "x", "stage": "nope"}, 400, nil)
+	c.do("POST", "/api/projects", map[string]any{"name": "x", "kinds": []string{}}, 400, nil)
+	c.do("PATCH", fmt_("/api/projects/%d", p.ID), map[string]any{"kinds": []string{"bogus"}}, 400, nil)
 	c.do("POST", fmt_("/api/projects/%d/payments", p.ID), map[string]any{"kind": "advance", "amount_cents": 40000}, 201, nil)
 
 	today := time.Now().In(mustLoc()).Format(time.DateOnly)
@@ -168,9 +175,25 @@ func TestFullFlow(t *testing.T) {
 	c.do("POST", fmt_("/api/projects/%d/shares", p.ID), map[string]any{"access": "view"}, 201, &shares)
 	pub.do("POST", "/api/portal/"+shares[0].Token+"/tasks", map[string]any{"title": "x"}, 403, nil)
 
+	// Project without a deadline, paid only monthly (e.g. API access): three months billed, one paid.
+	var m store.Project
+	start := time.Now().In(mustLoc()).AddDate(0, -2, 0).Format("2006-01") + "-01"
+	c.do("POST", "/api/projects", map[string]any{"name": "Support", "client_id": cl.ID}, 201, &m)
+	c.do("POST", fmt_("/api/projects/%d/charges", m.ID), map[string]any{"name": "API", "amount_cents": 20000,
+		"start_date": start, "billing_day": 1}, 201, nil)
+	c.do("POST", fmt_("/api/projects/%d/charges", m.ID), map[string]any{"name": "x", "amount_cents": 1,
+		"start_date": start, "billing_day": 40}, 400, nil)
+	c.do("POST", fmt_("/api/projects/%d/payments", m.ID), map[string]any{"amount_cents": 20000}, 201, nil)
+	var md api.ProjectDetail
+	c.do("GET", fmt_("/api/projects/%d", m.ID), nil, 200, &md)
+	m = md.Project
+	if m.Deadline != nil || len(md.Charges) != 1 || m.BilledCents != 60000 || m.RemainingCents != 40000 || !m.Overdue || m.MonthlyCents != 20000 {
+		t.Fatalf("monthly billing wrong: %+v", m)
+	}
+
 	var rep store.Report
 	c.do("GET", "/api/reports?from="+yesterday+"&to="+today, nil, 200, &rep)
-	if len(rep.DoneTasks) != 1 || len(rep.Debts) != 1 || rep.Debts[0].RemainingCents != 60000 || !rep.Debts[0].Overdue {
+	if len(rep.DoneTasks) != 1 || len(rep.Debts) != 2 || rep.Debts[0].RemainingCents != 60000 || !rep.Debts[0].Overdue {
 		t.Fatalf("report wrong: %+v", rep)
 	}
 

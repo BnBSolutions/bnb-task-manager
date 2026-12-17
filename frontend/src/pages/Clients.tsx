@@ -4,24 +4,33 @@ import { CopyButton, Empty, ErrorText, Field, Loading, Modal } from "../componen
 import { useI18n } from "../i18n";
 import { api } from "../lib/api";
 import { useClients, useInvalidateWork, useSettings } from "../lib/queries";
-import type { Client } from "../lib/types";
+import type { Client, ClientKind } from "../lib/types";
 
 export function ClientsPage() {
   const { t } = useI18n();
   const clients = useClients();
   const [editing, setEditing] = useState<Client | "new" | null>(null);
+  const [filter, setFilter] = useState<"all" | ClientKind>("all");
   if (!clients.data) return <Loading />;
+  const list = clients.data.filter((c) => filter === "all" || c.kind === filter);
   return (
     <>
       <div className="page-head">
-        <h1>{t("clients")}</h1>
+        <h1>{t("clientsAndPartners")}</h1>
+        <div className="seg">
+          {(["all", "client", "partner"] as const).map((k) => (
+            <button key={k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>
+              {k === "all" ? t("all") : t(`clientKind_${k}`)}
+            </button>
+          ))}
+        </div>
         <span className="spacer" />
         <button className="btn primary" onClick={() => setEditing("new")}>
           + {t("newClient")}
         </button>
       </div>
       <div className="card" style={{ padding: 0 }}>
-        {clients.data.length === 0 ? (
+        {list.length === 0 ? (
           <Empty>{t("noClients")}</Empty>
         ) : (
           <table className="table">
@@ -37,9 +46,12 @@ export function ClientsPage() {
               </tr>
             </thead>
             <tbody>
-              {clients.data.map((c) => (
+              {list.map((c) => (
                 <tr key={c.id} className="click" onClick={() => setEditing(c)}>
-                  <td className="strong">{c.name}</td>
+                  <td>
+                    <span className="strong">{c.name}</span>{" "}
+                    {c.kind === "partner" && <span className="badge dark">{t("clientKind_partner")}</span>}
+                  </td>
                   <td>{c.company}</td>
                   <td>{c.country}</td>
                   <td>{c.email}</td>
@@ -70,6 +82,7 @@ function ClientForm({ client, onClose }: { client?: Client; onClose: () => void 
   const invalidate = useInvalidateWork();
   const settings = useSettings();
   const [f, setF] = useState({
+    kind: client?.kind ?? ("client" as ClientKind),
     name: client?.name ?? "",
     company: client?.company ?? "",
     country: client?.country ?? "",
@@ -107,6 +120,13 @@ function ClientForm({ client, onClose }: { client?: Client; onClose: () => void 
         }}
       >
         <div className="form-grid">
+          <div className="seg full" style={{ justifySelf: "start" }}>
+            {(["client", "partner"] as const).map((k) => (
+              <button type="button" key={k} className={f.kind === k ? "on" : ""} onClick={() => set("kind", k)}>
+                {t(`clientKind_${k}`)}
+              </button>
+            ))}
+          </div>
           <Field label={t("name")}>
             <input className="input" value={f.name} onChange={(e) => set("name", e.target.value)} required autoFocus />
           </Field>

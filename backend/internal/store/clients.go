@@ -10,6 +10,7 @@ import (
 // Client is a customer of the firm.
 type Client struct {
 	ID              int64     `json:"id"`
+	Kind            string    `json:"kind"`
 	Name            string    `json:"name"`
 	Company         string    `json:"company"`
 	Country         string    `json:"country"`
@@ -23,12 +24,12 @@ type Client struct {
 	CreatedAt       time.Time `json:"created_at"`
 }
 
-const clientCols = `c.id, c.name, c.company, c.country, c.email, c.phone, c.notes, c.telegram_allowed,
+const clientCols = `c.id, c.kind, c.name, c.company, c.country, c.email, c.phone, c.notes, c.telegram_allowed,
 	c.telegram_chat_id, (SELECT count(*) FROM projects p WHERE p.client_id = c.id), c.created_at`
 
 func scanClient(row pgx.Row) (Client, error) {
 	var c Client
-	err := row.Scan(&c.ID, &c.Name, &c.Company, &c.Country, &c.Email, &c.Phone, &c.Notes, &c.TelegramAllowed,
+	err := row.Scan(&c.ID, &c.Kind, &c.Name, &c.Company, &c.Country, &c.Email, &c.Phone, &c.Notes, &c.TelegramAllowed,
 		&c.TelegramChatID, &c.ProjectCount, &c.CreatedAt)
 	c.TelegramLinked = c.TelegramChatID != nil
 	return c, mapErr(err)
@@ -36,6 +37,7 @@ func scanClient(row pgx.Row) (Client, error) {
 
 // ClientInput holds the editable client fields.
 type ClientInput struct {
+	Kind            Opt[string] `json:"kind"`
 	Name            Opt[string] `json:"name"`
 	Company         Opt[string] `json:"company"`
 	Country         Opt[string] `json:"country"`
@@ -71,9 +73,13 @@ func (s *Store) ClientByID(ctx context.Context, id int64) (Client, error) {
 // CreateClient inserts a client; name is required by the caller.
 func (s *Store) CreateClient(ctx context.Context, in ClientInput) (Client, error) {
 	var id int64
-	err := s.pool.QueryRow(ctx, `INSERT INTO clients (name, company, country, email, phone, notes, telegram_allowed)
-		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-		val(in.Name), val(in.Company), val(in.Country), val(in.Email), val(in.Phone), val(in.Notes), val(in.TelegramAllowed)).Scan(&id)
+	kind := val(in.Kind)
+	if kind == "" {
+		kind = "client"
+	}
+	err := s.pool.QueryRow(ctx, `INSERT INTO clients (name, company, country, email, phone, notes, telegram_allowed, kind)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+		val(in.Name), val(in.Company), val(in.Country), val(in.Email), val(in.Phone), val(in.Notes), val(in.TelegramAllowed), kind).Scan(&id)
 	if err != nil {
 		return Client{}, mapErr(err)
 	}
@@ -83,6 +89,7 @@ func (s *Store) CreateClient(ctx context.Context, in ClientInput) (Client, error
 // UpdateClient applies a patch. Turning Telegram off also forgets the chat.
 func (s *Store) UpdateClient(ctx context.Context, id int64, in ClientInput) error {
 	var u updater
+	addReq(&u, "kind", in.Kind)
 	addReq(&u, "name", in.Name)
 	addReq(&u, "company", in.Company)
 	addReq(&u, "country", in.Country)

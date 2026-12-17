@@ -40,7 +40,7 @@ func (s *Server) handleCreateClient(w http.ResponseWriter, r *http.Request, _ st
 		s.fail(w, r, err)
 		return
 	}
-	if err := checkRequired("name", in.Name, true); err != nil {
+	if err := firstErr(checkRequired("name", in.Name, true), checkEnum("kind", in.Kind, clientKinds)); err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -63,7 +63,7 @@ func (s *Server) handleUpdateClient(w http.ResponseWriter, r *http.Request, _ st
 		s.fail(w, r, err)
 		return
 	}
-	if err := checkRequired("name", in.Name, false); err != nil {
+	if err := firstErr(checkRequired("name", in.Name, false), checkEnum("kind", in.Kind, clientKinds)); err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -100,12 +100,13 @@ func (s *Server) handleListProjects(w http.ResponseWriter, r *http.Request, _ st
 
 // ProjectDetail is everything the project page shows.
 type ProjectDetail struct {
-	Project  store.Project     `json:"project"`
-	Tasks    []store.Task      `json:"tasks"`
-	Payments []store.Payment   `json:"payments"`
-	Shares   []store.ShareLink `json:"shares"`
-	Files    []store.File      `json:"files"`
-	Messages []store.Message   `json:"messages"`
+	Project  store.Project         `json:"project"`
+	Tasks    []store.Task          `json:"tasks"`
+	Payments []store.Payment       `json:"payments"`
+	Charges  []store.MonthlyCharge `json:"charges"`
+	Shares   []store.ShareLink     `json:"shares"`
+	Files    []store.File          `json:"files"`
+	Messages []store.Message       `json:"messages"`
 }
 
 func (s *Server) handleGetProject(w http.ResponseWriter, r *http.Request, _ store.User) {
@@ -122,6 +123,9 @@ func (s *Server) handleGetProject(w http.ResponseWriter, r *http.Request, _ stor
 	}
 	if d.Tasks, err = s.store.ListTasks(ctx, today, store.TaskFilter{ProjectID: id}); err == nil {
 		if d.Payments, err = s.store.ListPayments(ctx, id); err == nil {
+			d.Charges, err = s.store.ListCharges(ctx, id)
+		}
+		if err == nil {
 			if d.Shares, err = s.store.ListShareLinks(ctx, id); err == nil {
 				if d.Files, err = s.store.ProjectFiles(ctx, id); err == nil {
 					d.Messages, err = s.store.ProjectMessages(ctx, id)

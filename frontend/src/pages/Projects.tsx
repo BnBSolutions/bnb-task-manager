@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ProjectForm } from "../components/ProjectForm";
-import { Empty, Loading, ProgressBar, StageBadge } from "../components/ui";
+import { Empty, Loading, ProgressBar, StageBadge, useKinds } from "../components/ui";
 import { useI18n } from "../i18n";
 import { fmtDate, fmtMoney } from "../lib/format";
 import { useProjects } from "../lib/queries";
@@ -14,6 +14,7 @@ export function ProjectsPage() {
   const [creating, setCreating] = useState(false);
   const [filter, setFilter] = useState<ProjectStatus | "all">("active");
   const [q, setQ] = useState("");
+  const kinds = useKinds();
   if (!projects.data) return <Loading />;
   const needle = q.trim().toLowerCase();
   const list = projects.data.filter(
@@ -46,7 +47,7 @@ export function ProjectsPage() {
             <thead>
               <tr>
                 <th>{t("projectName")}</th>
-                <th>{t("client")}</th>
+                <th>{t("clientOrPartner")}</th>
                 <th>{t("stage")}</th>
                 <th style={{ width: 170 }}>{t("progress")}</th>
                 <th>{t("deadline")}</th>
@@ -60,7 +61,7 @@ export function ProjectsPage() {
                   <td>
                     <div className="strong">{p.name}</div>
                     <div className="row small muted" style={{ gap: 6 }}>
-                      {t(`kind_${p.kind}`)}
+                      {kinds(p.kinds)}
                       {p.country && ` · ${p.country}`}
                       {p.late_tasks > 0 && <span className="badge red">{p.late_tasks} {t("late")}</span>}
                       {p.open_questions + p.proposals > 0 && <span className="badge amber">✉ {p.open_questions + p.proposals}</span>}
@@ -80,11 +81,14 @@ export function ProjectsPage() {
                       </span>
                     </div>
                   </td>
-                  <td className="nowrap">{fmtDate(p.deadline, locale)}</td>
-                  <td className="num nowrap">{fmtMoney(p.price_cents, p.currency, locale)}</td>
+                  <td className="nowrap">{p.deadline ? fmtDate(p.deadline, locale) : <span className="muted">{t("noDeadline")}</span>}</td>
+                  <td className="num nowrap">
+                    {p.price_cents > 0 && <div>{fmtMoney(p.price_cents, p.currency, locale)}</div>}
+                    {p.monthly_cents > 0 && <div className={p.price_cents > 0 ? "small muted" : ""}>{`${fmtMoney(p.monthly_cents, p.currency, locale)}${t("perMonth")}`}</div>}
+                  </td>
                   <td className="num nowrap">
                     {p.remaining_cents > 0 ? (
-                      <span className={p.payment_due && p.payment_due < new Date().toISOString().slice(0, 10) ? "badge red" : ""}>
+                      <span className={p.overdue ? "badge red" : ""}>
                         {fmtMoney(p.remaining_cents, p.currency, locale)}
                       </span>
                     ) : (

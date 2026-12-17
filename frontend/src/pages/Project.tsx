@@ -5,7 +5,7 @@ import { FileList, UploadButton } from "../components/Files";
 import { ProjectForm } from "../components/ProjectForm";
 import { TaskModal } from "../components/TaskModal";
 import { TaskRow } from "../components/TaskRow";
-import { CopyButton, Empty, ErrorText, Field, Loading, ProgressBar, StageStepper, useMinutes } from "../components/ui";
+import { CopyButton, Empty, ErrorText, Field, Loading, ProgressBar, StageStepper, useKinds, useMinutes } from "../components/ui";
 import { useI18n, type DictKey } from "../i18n";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
@@ -24,7 +24,7 @@ export function ProjectPage() {
   const [tab, setTab] = useState<Tab>("tasks");
   const [editing, setEditing] = useState(false);
   const fmt = useMinutes();
-  const today = useSettings().data?.today;
+  const kinds = useKinds();
 
   const setStage = useMutation({
     mutationFn: (stage: Stage) => api.patch(`/api/projects/${id}`, { stage }),
@@ -49,7 +49,7 @@ export function ProjectPage() {
         <div>
           <h1>{p.name}</h1>
           <div className="sub">
-            {p.client_name ?? t("noClient")} · {t(`kind_${p.kind}`)}
+            {p.client_name ?? t("noClient")} · {kinds(p.kinds)}
             {p.country && ` · ${p.country}`} · {t(`pstatus_${p.status}`)}
           </div>
         </div>
@@ -79,7 +79,7 @@ export function ProjectPage() {
         </div>
         <div className={`stat${p.late_tasks ? " alert" : ""}`}>
           <div className="v" style={{ fontSize: 20 }}>
-            {fmtDate(p.deadline, locale)}
+            {p.deadline ? fmtDate(p.deadline, locale) : t("noDeadline")}
           </div>
           <div className="l">
             {t("deadline")}
@@ -91,16 +91,17 @@ export function ProjectPage() {
             {fmtMoney(p.paid_cents, p.currency, locale)}
           </div>
           <div className="l">
-            {t("paid")} / {fmtMoney(p.price_cents, p.currency, locale)}
+            {t("paid")} / {fmtMoney(p.billed_cents, p.currency, locale)}
+            {p.monthly_cents > 0 && ` · ${fmtMoney(p.monthly_cents, p.currency, locale)}${t("perMonth")}`}
           </div>
         </div>
-        <div className={`stat${p.remaining_cents > 0 && p.payment_due && today && p.payment_due < today ? " alert" : ""}`}>
+        <div className={`stat${p.overdue ? " alert" : ""}`}>
           <div className="v" style={{ fontSize: 20 }}>
             {fmtMoney(p.remaining_cents, p.currency, locale)}
           </div>
           <div className="l">
             {t("remaining")}
-            {p.payment_due && ` · ${t("paymentDue")}: ${fmtDate(p.payment_due, locale)}`}
+            {p.next_due && ` · ${t("nextPayment")}: ${fmtDate(p.next_due, locale)}`}
           </div>
         </div>
       </div>
@@ -130,7 +131,12 @@ export function ProjectPage() {
 
       {tab === "tasks" && <TasksTab detail={detail.data} />}
       {tab === "files" && <FilesTab detail={detail.data} />}
-      {tab === "payments" && <PaymentsTab detail={detail.data} />}
+      {tab === "payments" && (
+        <>
+          <PaymentsTab detail={detail.data} />
+          <ChargesCard detail={detail.data} />
+        </>
+      )}
       {tab === "messages" && <MessagesTab detail={detail.data} />}
       {tab === "links" && <LinksTab detail={detail.data} />}
 
@@ -314,6 +320,122 @@ function PaymentsTab({ detail }: { detail: ProjectDetail }) {
           </button>
         </div>
       </form>
+    </div>
+  );
+}
+
+function ChargesCard({ detail }: { detail: ProjectDetail }) {
+  const { t, locale } = useI18n();
+  const p = detail.project;
+  const invalidate = useInvalidateWork();
+  const settings = useSettings();
+  const today = settings.data?.today ?? "";
+  const empty = { name: "", amount: "", start: "", day: 1, end: "" };
+  const [f, setF] = useState(empty);
+  const cents = parseMoney(f.amount);
+  const add = useMutation({
+    mutationFn: () =>
+      api.post(`/api/projects/${p.id}/charges`, {
+        name: f.name.trim(),
+        amount_cents: cents,
+        start_date: f.start || today,
+        billing_day: f.day,
+        end_date: f.end || null,
+      }),
+    onSuccess: async () => {
+      setF(empty);
+      await invalidate();
+    },
+  });
+  const stop = useMutation({
+    mutationFn: (id: number) => api.patch(`/api/charges/${id}`, { end_date: today }),
+    onSuccess: invalidate,
+  });
+  const del = useMutation({ mutationFn: (id: number) => api.del(`/api/charges/${id}`), onSuccess: invalidate });
+  return (
+    <div className="card" style={{ marginTop: 16 }}>
+      <div className="card-head">
+        <h2>{t("monthlyCharges")}</h2>
+        <span className="spacer" />
+        {p.monthly_cents > 0 && (
+          <span className="badge dark">
+            {t("monthlyTotal")}: {fmtMoney(p.monthly_cents, p.currency, locale)}
+          </span>
+        )}
+      </div>
+      {detail.charges.length === 0 ? (
+        <div className="muted small" style={{ padding: "4px 0 12px" }}>
+          {t("noCharges")}
+        </div>
+      ) : (
+        <table className="table" style={{ marginBottom: 14 }}>
+          <tbody>
+            {detail.charges.map((c) => {
+              const ended = c.end_date !== null && c.end_date < today;
+              return (
+                <tr key={c.id} style={ended ? { opacity: 0.55 } : undefined}>
+                  <td className="strong">{c.name}</td>
+                  <td className="num strong nowrap">
+                    {fmtMoney(c.amount_cents, p.currency, locale)}
+                    {t("perMonth")}
+                  </td>
+                  <td className="small muted">
+                    {t("billingDay")}: {c.billing_day} · {fmtDate(c.start_date, locale)} → {c.end_date ? fmtDate(c.end_date, locale) : "…"}
+                  </td>
+                  <td className="nowrap" style={{ width: 1 }}>
+                    {ended ? (
+                      <span className="badge">{t("stopped")}</span>
+                    ) : (
+                      c.end_date === null && (
+                        <button className="btn sm" onClick={() => stop.mutate(c.id)}>
+                          {t("revoke")}
+                        </button>
+                      )
+                    )}
+                    <button className="btn sm ghost danger" onClick={() => confirm(t("confirmDelete")) && del.mutate(c.id)}>
+                      ✕
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      <form
+        className="form-grid"
+        style={{ gridTemplateColumns: "2fr 1fr 1fr 0.7fr 1fr auto", alignItems: "end", borderTop: "1px solid var(--line)", paddingTop: 14 }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          add.mutate();
+        }}
+      >
+        <Field label={t("chargeName")}>
+          <input className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required />
+        </Field>
+        <Field label={`${t("amount")} (${p.currency})`}>
+          <input className="input" inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} required />
+        </Field>
+        <Field label={t("billingStart")}>
+          <input className="input" type="date" value={f.start || today} onChange={(e) => setF({ ...f, start: e.target.value })} />
+        </Field>
+        <Field label={t("billingDay")}>
+          <select className="input" value={f.day} onChange={(e) => setF({ ...f, day: Number(e.target.value) })}>
+            {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => (
+              <option key={d} value={d}>
+                {d}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t("endDate")}>
+          <input className="input" type="date" value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} />
+        </Field>
+        <button className="btn primary" disabled={!cents || !f.name.trim() || add.isPending}>
+          {t("add")}
+        </button>
+      </form>
+      <ErrorText error={add.error ?? stop.error} />
     </div>
   );
 }

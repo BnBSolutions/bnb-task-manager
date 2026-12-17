@@ -6,6 +6,7 @@ export type TaskStatus = "proposed" | "todo" | "in_progress" | "done" | "rejecte
 export type ProjectStatus = "active" | "paused" | "done";
 export type ProjectKind = "site" | "app" | "other";
 export type FileKind = "contract" | "tz" | "attachment";
+export type ClientKind = "client" | "partner";
 
 export interface User {
   id: number;
@@ -28,6 +29,7 @@ export interface Settings {
 
 export interface Client {
   id: number;
+  kind: ClientKind;
   name: string;
   company: string;
   country: string;
@@ -44,13 +46,17 @@ export interface Project {
   client_id: number | null;
   client_name: string | null;
   name: string;
-  kind: ProjectKind;
+  kinds: ProjectKind[];
   country: string;
   description: string;
   deadline: string | null;
   price_cents: number;
   currency: string;
   payment_due: string | null;
+  monthly_cents: number;
+  billed_cents: number;
+  next_due: string | null;
+  overdue: boolean;
   stage: Stage;
   status: ProjectStatus;
   paid_cents: number;
@@ -95,6 +101,16 @@ export interface Payment {
   note: string;
 }
 
+export interface MonthlyCharge {
+  id: number;
+  project_id: number;
+  name: string;
+  amount_cents: number;
+  billing_day: number;
+  start_date: string;
+  end_date: string | null;
+}
+
 export interface ShareLink {
   id: number;
   project_id: number;
@@ -136,6 +152,7 @@ export interface ProjectDetail {
   project: Project;
   tasks: Task[];
   payments: Payment[];
+  charges: MonthlyCharge[];
   shares: ShareLink[];
   files: FileInfo[];
   messages: Message[];
@@ -167,6 +184,7 @@ export interface Debt {
   project_name: string;
   client_name: string | null;
   currency: string;
+  monthly_cents: number;
   price_cents: number;
   paid_cents: number;
   remaining_cents: number;
@@ -232,7 +250,7 @@ export interface Portal {
   access: "propose" | "view";
   client_name: string | null;
   project_name: string;
-  kind: ProjectKind;
+  kinds: ProjectKind[];
   stage: Stage;
   status: ProjectStatus;
   deadline: string | null;

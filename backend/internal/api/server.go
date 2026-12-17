@@ -22,14 +22,14 @@ import (
 
 // Server holds the dependencies of every handler.
 type Server struct {
-	cfg      config.Config
-	store    *store.Store
-	notify   *telegram.Notifier
-	log      *slog.Logger
-	static   fs.FS
-	login    *auth.Limiter
-	portal   *auth.Limiter
-	nowFunc  func() time.Time
+	cfg     config.Config
+	store   *store.Store
+	notify  *telegram.Notifier
+	log     *slog.Logger
+	static  fs.FS
+	login   *auth.Limiter
+	portal  *auth.Limiter
+	nowFunc func() time.Time
 }
 
 // New creates a Server. static holds the built frontend and may be nil.
@@ -87,6 +87,9 @@ func (s *Server) routes(mux *http.ServeMux) {
 	admin("DELETE /api/projects/{id}", s.handleDeleteProject)
 	admin("POST /api/projects/{id}/payments", s.handleCreatePayment)
 	admin("DELETE /api/payments/{id}", s.handleDeletePayment)
+	admin("POST /api/projects/{id}/charges", s.handleCreateCharge)
+	admin("PATCH /api/charges/{id}", s.handleUpdateCharge)
+	admin("DELETE /api/charges/{id}", s.handleDeleteCharge)
 	admin("POST /api/projects/{id}/shares", s.handleCreateShare)
 	admin("DELETE /api/shares/{id}", s.handleRevokeShare)
 	admin("POST /api/projects/{id}/messages", s.handleCreateProjectMessage)

@@ -14,6 +14,7 @@ var (
 	projectStatuses = []string{"active", "paused", "done"}
 	taskStatuses    = []string{"proposed", "todo", "in_progress", "done", "rejected"}
 	fileKinds       = []string{"contract", "tz", "attachment"}
+	clientKinds     = []string{"client", "partner"}
 	currencyRe      = regexp.MustCompile(`^[A-Z]{3}$`)
 )
 
@@ -63,9 +64,13 @@ func validateProject(in store.ProjectInput, creating bool) error {
 	if in.Currency.Set && (in.Currency.Value == nil || !currencyRe.MatchString(*in.Currency.Value)) {
 		return invalid("bad_currency", "currency must be a 3-letter code")
 	}
+	if in.Kinds.Set {
+		if err := checkKinds(in.Kinds); err != nil {
+			return err
+		}
+	}
 	return firstErr(
 		checkRequired("name", in.Name, creating),
-		checkEnum("kind", in.Kind, projectKinds),
 		checkEnum("stage", in.Stage, store.Stages),
 		checkEnum("status", in.Status, projectStatuses),
 		checkDate("deadline", in.Deadline),
@@ -91,4 +96,24 @@ func validateTask(in store.TaskInput, creating bool) error {
 		checkDate("deadline", in.Deadline),
 		checkDate("planned_date", in.PlannedDate),
 	)
+}
+
+// checkKinds requires at least one known kind and removes duplicates.
+func checkKinds(o store.Opt[[]string]) error {
+	if o.Value == nil || len(*o.Value) == 0 {
+		return invalid("kinds_required", "choose at least one type")
+	}
+	seen := map[string]bool{}
+	out := (*o.Value)[:0]
+	for _, k := range *o.Value {
+		if !slices.Contains(projectKinds, k) {
+			return invalid("bad_kinds", "kinds must be from "+strings.Join(projectKinds, ", "))
+		}
+		if !seen[k] {
+			seen[k] = true
+			out = append(out, k)
+		}
+	}
+	*o.Value = out
+	return nil
 }

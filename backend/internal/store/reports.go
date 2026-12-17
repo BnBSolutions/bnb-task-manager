@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"slices"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -22,6 +24,7 @@ type Debt struct {
 	ProjectName    string  `json:"project_name"`
 	ClientName     *string `json:"client_name"`
 	Currency       string  `json:"currency"`
+	MonthlyCents   int64   `json:"monthly_cents"`
 	PriceCents     int64   `json:"price_cents"`
 	PaidCents      int64   `json:"paid_cents"`
 	RemainingCents int64   `json:"remaining_cents"`
@@ -126,22 +129,31 @@ func (s *Store) reportTasks(ctx context.Context, where string, args []any) ([]Ta
 
 // Debts returns every project whose client still owes money, earliest due date first.
 func (s *Store) Debts(ctx context.Context, today string) ([]Debt, error) {
-	rows, err := s.pool.Query(ctx, `SELECT p.id, p.name, c.name, p.currency, p.price_cents, COALESCE(pay.paid, 0),
-			to_char(p.payment_due, 'YYYY-MM-DD'), p.payment_due < $1::date
-		FROM projects p
-		LEFT JOIN clients c ON c.id = p.client_id
-		LEFT JOIN LATERAL (SELECT sum(amount_cents) AS paid FROM payments WHERE project_id = p.id) pay ON true
-		WHERE p.price_cents > COALESCE(pay.paid, 0)
-		ORDER BY p.payment_due NULLS LAST, p.name`, today)
+	projects, err := s.ListProjects(ctx, today, "")
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, err
 	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Debt, error) {
-		var d Debt
-		var overdue *bool
-		err := row.Scan(&d.ProjectID, &d.ProjectName, &d.ClientName, &d.Currency, &d.PriceCents, &d.PaidCents, &d.PaymentDue, &overdue)
-		d.RemainingCents = d.PriceCents - d.PaidCents
-		d.Overdue = overdue != nil && *overdue
-		return d, err
+	out := []Debt{}
+	for _, p := range projects {
+		if p.RemainingCents <= 0 {
+			continue
+		}
+		out = append(out, Debt{
+			ProjectID: p.ID, ProjectName: p.Name, ClientName: p.ClientName, Currency: p.Currency,
+			MonthlyCents: p.MonthlyCents, PriceCents: p.BilledCents, PaidCents: p.PaidCents, RemainingCents: p.RemainingCents,
+			PaymentDue: p.NextDue, Overdue: p.Overdue,
+		})
+	}
+	slices.SortStableFunc(out, func(a, b Debt) int {
+		switch {
+		case a.PaymentDue == nil && b.PaymentDue == nil:
+			return 0
+		case a.PaymentDue == nil:
+			return 1
+		case b.PaymentDue == nil:
+			return -1
+		}
+		return strings.Compare(*a.PaymentDue, *b.PaymentDue)
 	})
+	return out, nil
 }

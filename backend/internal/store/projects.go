@@ -16,13 +16,17 @@ type Project struct {
 	ClientID       *int64    `json:"client_id"`
 	ClientName     *string   `json:"client_name"`
 	Name           string    `json:"name"`
-	Kind           string    `json:"kind"`
+	Kinds          []string  `json:"kinds"`
 	Country        string    `json:"country"`
 	Description    string    `json:"description"`
 	Deadline       *string   `json:"deadline"`
 	PriceCents     int64     `json:"price_cents"`
 	Currency       string    `json:"currency"`
 	PaymentDue     *string   `json:"payment_due"`
+	MonthlyCents   int64     `json:"monthly_cents"` // sum of the charges running this month
+	BilledCents    int64     `json:"billed_cents"`  // price + every monthly charge billed so far
+	NextDue        *string   `json:"next_due"`      // date of the oldest obligation not yet paid
+	Overdue        bool      `json:"overdue"`
 	Stage          string    `json:"stage"`
 	Status         string    `json:"status"`
 	CreatedAt      time.Time `json:"created_at"`
@@ -40,7 +44,7 @@ type Project struct {
 }
 
 // projectSelect needs $1 = today's local date (YYYY-MM-DD).
-const projectSelect = `SELECT p.id, p.client_id, c.name, p.name, p.kind, p.country, p.description,
+const projectSelect = `SELECT p.id, p.client_id, c.name, p.name, p.kinds, p.country, p.description,
 	` + "to_char(p.deadline, 'YYYY-MM-DD')" + `, p.price_cents, p.currency, ` + "to_char(p.payment_due, 'YYYY-MM-DD')" + `,
 	p.stage, p.status, p.created_at, p.updated_at,
 	COALESCE(pay.paid, 0),
@@ -62,14 +66,13 @@ LEFT JOIN LATERAL (
 
 func scanProject(row pgx.Row) (Project, error) {
 	var p Project
-	err := row.Scan(&p.ID, &p.ClientID, &p.ClientName, &p.Name, &p.Kind, &p.Country, &p.Description,
+	err := row.Scan(&p.ID, &p.ClientID, &p.ClientName, &p.Name, &p.Kinds, &p.Country, &p.Description,
 		&p.Deadline, &p.PriceCents, &p.Currency, &p.PaymentDue, &p.Stage, &p.Status, &p.CreatedAt, &p.UpdatedAt,
 		&p.PaidCents, &p.TasksTotal, &p.TasksDone, &p.MinutesTotal, &p.MinutesDone, &p.LateTasks, &p.Proposals,
 		&p.OpenQuestions)
 	if err != nil {
 		return p, mapErr(err)
 	}
-	p.RemainingCents = max(p.PriceCents-p.PaidCents, 0)
 	p.Progress = progress(p.TasksDone, p.TasksTotal, p.MinutesDone, p.MinutesTotal)
 	return p, nil
 }
@@ -103,34 +106,53 @@ func (s *Store) ListProjects(ctx context.Context, today, status string) ([]Proje
 		}
 		out = append(out, p)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	charges, err := s.chargesByProject(ctx, 0)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].applyBilling(today, charges[out[i].ID])
+	}
+	return out, nil
 }
 
 // ProjectByID loads one project.
 func (s *Store) ProjectByID(ctx context.Context, today string, id int64) (Project, error) {
-	return scanProject(s.pool.QueryRow(ctx, projectSelect+` WHERE p.id = $2`, today, id))
+	p, err := scanProject(s.pool.QueryRow(ctx, projectSelect+` WHERE p.id = $2`, today, id))
+	if err != nil {
+		return p, err
+	}
+	charges, err := s.chargesByProject(ctx, id)
+	if err != nil {
+		return p, err
+	}
+	p.applyBilling(today, charges[id])
+	return p, nil
 }
 
 // ProjectInput holds the editable project fields.
 type ProjectInput struct {
-	ClientID    Opt[int64]  `json:"client_id"`
-	Name        Opt[string] `json:"name"`
-	Kind        Opt[string] `json:"kind"`
-	Country     Opt[string] `json:"country"`
-	Description Opt[string] `json:"description"`
-	Deadline    Opt[string] `json:"deadline"`
-	PriceCents  Opt[int64]  `json:"price_cents"`
-	Currency    Opt[string] `json:"currency"`
-	PaymentDue  Opt[string] `json:"payment_due"`
-	Stage       Opt[string] `json:"stage"`
-	Status      Opt[string] `json:"status"`
+	ClientID    Opt[int64]    `json:"client_id"`
+	Name        Opt[string]   `json:"name"`
+	Kinds       Opt[[]string] `json:"kinds"`
+	Country     Opt[string]   `json:"country"`
+	Description Opt[string]   `json:"description"`
+	Deadline    Opt[string]   `json:"deadline"`
+	PriceCents  Opt[int64]    `json:"price_cents"`
+	Currency    Opt[string]   `json:"currency"`
+	PaymentDue  Opt[string]   `json:"payment_due"`
+	Stage       Opt[string]   `json:"stage"`
+	Status      Opt[string]   `json:"status"`
 }
 
 // CreateProject inserts a project and returns its id.
 func (s *Store) CreateProject(ctx context.Context, in ProjectInput) (int64, error) {
-	kind, stage, status, currency := val(in.Kind), val(in.Stage), val(in.Status), val(in.Currency)
-	if kind == "" {
-		kind = "site"
+	kinds, stage, status, currency := val(in.Kinds), val(in.Stage), val(in.Status), val(in.Currency)
+	if len(kinds) == 0 {
+		kinds = []string{"site"}
 	}
 	if stage == "" {
 		stage = "tz"
@@ -141,11 +163,12 @@ func (s *Store) CreateProject(ctx context.Context, in ProjectInput) (int64, erro
 	if currency == "" {
 		currency = "EUR"
 	}
+
 	var id int64
 	err := s.pool.QueryRow(ctx, `INSERT INTO projects
-		(client_id, name, kind, country, description, deadline, price_cents, currency, payment_due, stage, status)
+		(client_id, name, kinds, country, description, deadline, price_cents, currency, payment_due, stage, status)
 		VALUES ($1, $2, $3, $4, $5, $6::date, $7, $8, $9::date, $10, $11) RETURNING id`,
-		in.ClientID.Value, val(in.Name), kind, val(in.Country), val(in.Description), in.Deadline.Value,
+		in.ClientID.Value, val(in.Name), kinds, val(in.Country), val(in.Description), in.Deadline.Value,
 		val(in.PriceCents), currency, in.PaymentDue.Value, stage, status).Scan(&id)
 	return id, mapErr(err)
 }
@@ -155,7 +178,7 @@ func (s *Store) UpdateProject(ctx context.Context, id int64, in ProjectInput) er
 	var u updater
 	addOpt(&u, "client_id", in.ClientID)
 	addReq(&u, "name", in.Name)
-	addReq(&u, "kind", in.Kind)
+	addReq(&u, "kinds", in.Kinds)
 	addReq(&u, "country", in.Country)
 	addReq(&u, "description", in.Description)
 	addOpt(&u, "deadline", in.Deadline)

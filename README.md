@@ -13,10 +13,10 @@ Aplicație internă pentru proiectele, taskurile și planificarea BNB Innovate.
 | --- | --- |
 | **Azi** | taskurile zilei, întârzierile, proiectele active, câte întrebări și propuneri așteaptă, cât au de plătit clienții |
 | **Planificare** | săptămâna pe zile; tragi taskurile din „Neplanificate” pe o zi; fiecare zi arată încărcarea din 8 ore și se înroșește peste limită |
-| **Proiecte** | client, țară, tip (site / aplicație), termen, preț, termen de plată, etapă (TZ → Producție → Postare → Testare → Predare), statut |
-| **Proiect** | taskuri pe etape, contract și TZ ca fișiere, plăți (avans și rest), discuția cu clientul, linkuri pentru client |
+| **Proiecte** | client sau partener, țară, unul sau mai multe tipuri (site, aplicație, altceva), termen (opțional), preț, termen de plată, etapă (TZ → Producție → Postare → Testare → Predare), statut |
+| **Proiect** | taskuri pe etape, contract și TZ ca fișiere, plăți (avans și rest), plăți lunare (API, hosting, mentenanță), discuția cu clientul, linkuri pentru client |
 | **Taskuri** | durată estimată, zi planificată, termen, responsabil, comentarii, fișiere atașate; un task nefăcut până în ziua lui devine „întârziat” |
-| **Clienți** | date de contact și permisiunea de notificări Telegram |
+| **Clienți / parteneri** | date de contact, tipul (client sau partener) și permisiunea de notificări Telegram |
 | **De răspuns** | propunerile clienților (le aprobi cu durată, zi și responsabil, sau le respingi) și întrebările lor |
 | **Rapoarte** | zi / săptămână / lună: taskuri făcute, timp lucrat, întârzieri, încasări, resturi de plată; se pot printa |
 | **Link client** | fără parolă: progresul, etapa, taskurile, discuția. Tip „Poate propune taskuri” sau „Doar vede progresul” |
@@ -25,6 +25,10 @@ Aplicație internă pentru proiectele, taskurile și planificarea BNB Innovate.
 
 Adminii primesc: task nou, task întârziat, propunere de la client, întrebare de la client, plată restantă (o dată pe săptămână) și rezumatul dimineții (la ora 11:00) cu taskurile zilei.
 Clienții cu permisiune primesc: task nou în proiectul lor, schimbarea etapei, răspunsurile voastre.
+
+### Cum se calculează restul de plată
+
+Se adună prețul fix (dacă există) și fiecare plată lunară ajunsă la ziua ei. Plățile primite acoperă întâi obligațiile cele mai vechi. Prima obligație neachitată dă „Următoarea plată”; dacă data ei a trecut, proiectul apare ca restant.
 
 ## Pornire rapidă (Docker)
 

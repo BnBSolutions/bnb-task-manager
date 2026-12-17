@@ -34,7 +34,7 @@ type Portal struct {
 	Access          string          `json:"access"`
 	ClientName      *string         `json:"client_name"`
 	ProjectName     string          `json:"project_name"`
-	Kind            string          `json:"kind"`
+	Kinds           []string        `json:"kinds"`
 	Stage           string          `json:"stage"`
 	Status          string          `json:"status"`
 	Deadline        *string         `json:"deadline"`
@@ -82,7 +82,7 @@ func (s *Server) handlePortal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := Portal{
-		Access: l.Access, ClientName: p.ClientName, ProjectName: p.Name, Kind: p.Kind, Stage: p.Stage, Status: p.Status,
+		Access: l.Access, ClientName: p.ClientName, ProjectName: p.Name, Kinds: p.Kinds, Stage: p.Stage, Status: p.Status,
 		Deadline: p.Deadline, Progress: p.Progress, TasksTotal: p.TasksTotal, TasksDone: p.TasksDone, Stages: store.Stages,
 		Tasks: []PortalTask{}, Messages: []PortalMessage{},
 	}

@@ -37,7 +37,7 @@ export const ro = {
   navToday: "Azi",
   navPlanning: "Planificare",
   navProjects: "Proiecte",
-  navClients: "Clienți",
+  navClients: "Clienți / parteneri",
   navInbox: "De răspuns",
   navReports: "Rapoarte",
   navSettings: "Setări",
@@ -81,7 +81,7 @@ export const ro = {
   noClient: "Fără client",
   country: "Țara",
   deadline: "Termen",
-  price: "Preț",
+  price: "Preț (o singură dată)",
   currency: "Valuta",
   paymentDue: "Termen de plată",
   kind: "Tip",
@@ -135,7 +135,7 @@ export const ro = {
 
   // clients
   clients: "Clienți",
-  newClient: "Client nou",
+  newClient: "Adaugă client / partener",
   name: "Nume",
   company: "Companie",
   phone: "Telefon",
@@ -226,6 +226,39 @@ export const ro = {
   telegramOff: "Botul Telegram nu e configurat încă (TELEGRAM_BOT_TOKEN).",
   telegramHint: "Apasă butonul, se deschide Telegram, apoi apasă Start.",
   you: "tu",
+
+  clientsAndPartners: "Clienți și parteneri",
+
+  clientKind_client: "Client",
+
+  clientKind_partner: "Partener",
+
+  clientOrPartner: "Client / partener",
+
+  kindsHint: "Tip (poți bifa mai multe)",
+
+
+
+
+
+
+  billingStart: "Plata începe din",
+  billingDay: "Ziua plății în lună",
+
+  perMonth: "/lună",
+
+
+  noDeadline: "Fără termen",
+
+  monthlyHint: "Plățile lunare (API, hosting, mentenanță) le adaugi în proiect, la tabul Plăți.",
+  monthlyCharges: "Plăți lunare",
+  addCharge: "Adaugă plată lunară",
+  chargeName: "Pentru ce (ex. API, hosting)",
+  endDate: "Până la (opțional)",
+  noCharges: "Nicio plată lunară.",
+  monthlyTotal: "Total pe lună",
+  stopped: "Oprită",
+  nextPayment: "Următoarea plată",
 
   // portal
   portalTitle: "Progresul proiectului",
