@@ -16,7 +16,7 @@ Aplicație internă pentru proiectele, taskurile și planificarea BNB Innovate.
 | **Proiecte** | client sau partener, țară, unul sau mai multe tipuri (site, aplicație, altceva), termen (opțional), preț, termen de plată, etapă (TZ → Producție → Postare → Testare → Predare → Mentenanță), statut |
 | **Proiect** | taskuri pe etape, contract și TZ ca fișiere, plăți (avans și rest), plăți lunare (API, hosting, mentenanță), discuția cu clientul, linkuri pentru client |
 | **Taskuri** | durată estimată, zi planificată, termen, responsabil, comentarii, fișiere atașate; un task nefăcut până în ziua lui devine „întârziat” |
-| **Clienți / parteneri** | date de contact, tipul (client sau partener) și permisiunea de notificări Telegram |
+| **Clienți / parteneri** | date de contact, tipul (client, partener cu produse comune sau partener care aduce clienți), cine a adus clientul, soldul cu fiecare partener, permisiunea de notificări Telegram |
 | **De răspuns** | propunerile clienților (le aprobi cu durată, zi și responsabil, sau le respingi) și întrebările lor |
 | **Rapoarte** | zi / săptămână / lună: taskuri făcute, timp lucrat, întârzieri, încasări, resturi de plată; se pot printa |
 | **Link client** | fără parolă: progresul, etapa, taskurile, discuția. Tip „Poate propune taskuri” sau „Doar vede progresul” |
@@ -38,6 +38,10 @@ docker compose up --build
 ```
 
 Deschide http://localhost:8080 și intră cu e-mailul și parola din `.env`.
+
+## Instalare pe server
+
+Vezi [deploy/DEPLOY.md](deploy/DEPLOY.md): VPS cu Docker, domeniu cu HTTPS automat (Caddy), backup săptămânal al bazei de date și restaurare.
 
 ## Dezvoltare
 

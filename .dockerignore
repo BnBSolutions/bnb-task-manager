@@ -2,3 +2,5 @@
 backend/internal/web/dist/*
 .git
 .env
+**/.env
+deploy/backups

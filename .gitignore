@@ -6,3 +6,4 @@ backend/internal/web/dist/*
 *.local
 /tmp/
 *.tsbuildinfo
+deploy/backups/
