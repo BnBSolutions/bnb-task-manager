@@ -239,3 +239,40 @@ export function ChargesCard({ detail }: { detail: ProjectDetail }) {
     </div>
   );
 }
+
+/** Priced tasks: extra work billed on top of the project price once done. */
+export function ExtrasCard({ detail, onOpen }: { detail: ProjectDetail; onOpen: (taskId: number) => void }) {
+  const { t, locale } = useI18n();
+  const p = detail.project;
+  const extras = detail.tasks.filter((x) => x.price_cents > 0 && x.status !== "proposed" && x.status !== "rejected");
+  if (extras.length === 0) return null;
+  return (
+    <div className="card" style={{ marginTop: 16 }}>
+      <div className="card-head">
+        <h2>{t("extraWork")}</h2>
+        <span className="spacer" />
+        <span className="badge dark">{fmtMoney(p.extras_cents, p.currency, locale)}</span>
+      </div>
+      <table className="table">
+        <tbody>
+          {extras.map((x) => (
+            <tr key={x.id} className="click" onClick={() => onOpen(x.id)}>
+              <td className="strong">{x.title}</td>
+              <td>
+                {x.status === "done" ? (
+                  <span className="badge green">✓ {t("extraBilled")}</span>
+                ) : (
+                  <span className="badge">{t("extraPending")}</span>
+                )}
+              </td>
+              <td className="num strong nowrap">{fmtMoney(x.price_cents, p.currency, locale)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="small muted" style={{ marginTop: 8 }}>
+        {t("taskPriceHint")}
+      </div>
+    </div>
+  );
+}

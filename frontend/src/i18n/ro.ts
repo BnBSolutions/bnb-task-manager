@@ -359,6 +359,12 @@ export const ro = {
   partnerDealHint: "De exemplu: primim 100 USD în fiecare lună. Bifezi lunile achitate mai jos.",
   noPartnerDeals: "Nicio înțelegere cu acest partener.",
   projectLate: "Proiect întârziat",
+  taskPrice: "Preț separat (opțional)",
+  taskPriceHint: "Lucru în plus: se adaugă la ce are clientul de plătit când taskul e gata.",
+  extraWork: "Lucrări în plus",
+  extraBilled: "Facturat",
+  extraPending: "Se facturează când e gata",
+  extrasTotal: "Lucrări în plus: {sum}",
 };
 
 export type Dict = typeof ro;

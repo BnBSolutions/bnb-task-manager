@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useI18n, type DictKey } from "../i18n";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { fmtDateTime } from "../lib/format";
+import { fmtDateTime, parseMoney } from "../lib/format";
 import { keys, useCreateTask, useInvalidateWork, useProjects, useTask, useUpdateTask, useUsers, type TaskPatch } from "../lib/queries";
 import { STAGES, type Stage, type Task, type TaskStatus } from "../lib/types";
 import { FileList, UploadButton } from "./Files";
@@ -16,6 +16,7 @@ interface Draft {
   stage: Stage;
   status: TaskStatus;
   estimate_minutes: number;
+  price: string; // extra work, in the project currency
   deadline: string;
   planned_date: string;
   assignee_id: number | null;
@@ -29,15 +30,17 @@ function draftFrom(t: Task): Draft {
     stage: t.stage,
     status: t.status,
     estimate_minutes: t.estimate_minutes,
+    price: t.price_cents ? String(t.price_cents / 100) : "",
     deadline: t.deadline ?? "",
     planned_date: t.planned_date ?? "",
     assignee_id: t.assignee_id,
   };
 }
 
-function toPatch(d: Draft): TaskPatch {
+function toPatch({ price, ...d }: Draft): TaskPatch {
   return {
     ...d,
+    price_cents: parseMoney(price) ?? 0,
     title: d.title.trim(),
     deadline: d.deadline || null,
     planned_date: d.planned_date || null,
@@ -77,6 +80,7 @@ export function TaskModal({
         stage: defaults?.stage ?? "production",
         status: "todo",
         estimate_minutes: 60,
+        price: "",
         deadline: "",
         planned_date: defaults?.planned_date ?? "",
         assignee_id: defaults?.assignee_id ?? dev?.id ?? user?.id ?? null,
@@ -87,6 +91,7 @@ export function TaskModal({
     }
   }, [isNew, detail.data, draft, defaults, users.data, user]);
 
+  const currency = projects.data?.find((p) => p.id === draft?.project_id)?.currency;
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => (d ? { ...d, [k]: v } : d));
 
   const del = useMutation({
@@ -148,6 +153,9 @@ export function TaskModal({
             </Field>
             <Field label={t("estimate")}>
               <EstimateInput value={draft.estimate_minutes} onChange={(m) => set("estimate_minutes", m)} />
+            </Field>
+            <Field label={`${t("taskPrice")}${currency ? ` (${currency})` : ""}`} hint={t("taskPriceHint")}>
+              <input className="input" inputMode="decimal" value={draft.price} onChange={(e) => set("price", e.target.value)} placeholder="0" />
             </Field>
             <div className="stack" style={{ gap: 14 }}>
               <Field label={t("plannedDate")}>

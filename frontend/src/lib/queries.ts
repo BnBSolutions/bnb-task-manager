@@ -74,7 +74,7 @@ export function useInvalidateWork() {
 }
 
 export type TaskPatch = Partial<
-  Pick<Task, "title" | "description" | "stage" | "status" | "estimate_minutes" | "deadline" | "planned_date" | "assignee_id" | "sort_order" | "project_id">
+  Pick<Task, "title" | "description" | "stage" | "status" | "estimate_minutes" | "price_cents" | "deadline" | "planned_date" | "assignee_id" | "sort_order" | "project_id">
 >;
 
 export function useUpdateTask() {

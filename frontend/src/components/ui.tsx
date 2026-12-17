@@ -57,11 +57,12 @@ export function Modal({
   );
 }
 
-export function Field({ label, children, full }: { label: string; children: ReactNode; full?: boolean }) {
+export function Field({ label, children, full, hint }: { label: string; children: ReactNode; full?: boolean; hint?: string }) {
   return (
     <label className={`field${full ? " full" : ""}`}>
       {label}
       {children}
+      {hint && <span className="small muted" style={{ fontWeight: 400 }}>{hint}</span>}
     </label>
   );
 }

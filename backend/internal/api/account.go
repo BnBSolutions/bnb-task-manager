@@ -29,6 +29,7 @@ type AccountTask struct {
 	Stage           string  `json:"stage"`
 	Status          string  `json:"status"`
 	EstimateMinutes int     `json:"estimate_minutes"`
+	PriceCents      int64   `json:"price_cents"` // extra work billed on top of the project; own projects only
 	PlannedDate     *string `json:"planned_date"`
 	Mine            bool    `json:"mine"`
 }
@@ -81,6 +82,8 @@ type AccountProject struct {
 	Currency       string   `json:"currency"`
 	PriceCents     int64    `json:"price_cents"`
 	MonthlyCents   int64    `json:"monthly_cents"`
+	ExtrasCents    int64    `json:"extras_cents"`
+	ExtrasBilled   int64    `json:"extras_billed_cents"`
 	BilledCents    int64    `json:"billed_cents"`
 	PaidCents      int64    `json:"paid_cents"`
 	RemainingCents int64    `json:"remaining_cents"`
@@ -94,6 +97,7 @@ func accountProject(p store.Project, own bool) AccountProject {
 		TasksDone: p.TasksDone, Currency: p.Currency}
 	if own {
 		out.PriceCents, out.MonthlyCents, out.BilledCents = p.PriceCents, p.MonthlyCents, p.BilledCents
+		out.ExtrasCents, out.ExtrasBilled = p.ExtrasCents, p.ExtrasBilled
 		out.PaidCents, out.RemainingCents, out.NextDue, out.Overdue = p.PaidCents, p.RemainingCents, p.NextDue, p.Overdue
 	}
 	return out
@@ -380,8 +384,12 @@ func (s *Server) handleAccountProject(w http.ResponseWriter, r *http.Request, c 
 			continue
 		}
 		mine := t.ProposedByClient != nil && *t.ProposedByClient == c.ID
-		out.Tasks = append(out.Tasks, AccountTask{ID: t.ID, Title: t.Title, Description: t.Description, Stage: t.Stage,
-			Status: t.Status, EstimateMinutes: t.EstimateMinutes, PlannedDate: t.PlannedDate, Mine: mine})
+		at := AccountTask{ID: t.ID, Title: t.Title, Description: t.Description, Stage: t.Stage,
+			Status: t.Status, EstimateMinutes: t.EstimateMinutes, PlannedDate: t.PlannedDate, Mine: mine}
+		if own {
+			at.PriceCents = t.PriceCents
+		}
+		out.Tasks = append(out.Tasks, at)
 	}
 	if own {
 		msgs, err := s.store.ProjectMessages(ctx, p.ID)

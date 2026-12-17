@@ -89,6 +89,9 @@ func validateTask(in store.TaskInput, creating bool) error {
 		(*in.EstimateMinutes.Value < 0 || *in.EstimateMinutes.Value > 100*60) {
 		return invalid("bad_estimate", "estimate must be between 0 and 100 hours")
 	}
+	if in.PriceCents.Set && (in.PriceCents.Value == nil || *in.PriceCents.Value < 0) {
+		return invalid("bad_price", "price cannot be negative")
+	}
 	return firstErr(
 		checkRequired("title", in.Title, creating),
 		checkEnum("stage", in.Stage, store.Stages),

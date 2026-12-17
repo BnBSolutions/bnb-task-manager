@@ -70,7 +70,8 @@ type obligation struct {
 
 // applyBilling computes what the client owes and returns every billing month.
 //
-// Obligations are the one-time price (due on payment_due) and every monthly
+// Obligations are the one-time price (due on payment_due), every priced task
+// that is done (extra work, due the day it was done) and every monthly
 // charge whose billing date has come. A payment tied to a month pays that
 // month; other payments cover the oldest obligations first. The first
 // obligation not fully covered gives next_due, and the client is late once
@@ -95,6 +96,14 @@ func (p *Project) applyBilling(today string, charges []MonthlyCharge, periods []
 			due = *p.PaymentDue
 		}
 		obs = append(obs, obligation{due: due, amount: p.PriceCents})
+	}
+	p.ExtrasCents, p.ExtrasBilled = 0, 0
+	for _, e := range p.extras {
+		p.ExtrasCents += e.PriceCents
+		if e.DoneOn != nil {
+			p.ExtrasBilled += e.PriceCents
+			obs = append(obs, obligation{due: *e.DoneOn, amount: e.PriceCents})
+		}
 	}
 	p.MonthlyCents = 0
 	for _, c := range charges {
@@ -287,6 +296,11 @@ func (s *Store) ChargeMonths(ctx context.Context, today string, projectID int64)
 	if err != nil {
 		return nil, err
 	}
+	extras, err := s.TaskExtras(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	p.extras = extras[projectID]
 	return p.applyBilling(today, charges[projectID], periods[projectID]), nil
 }
 
@@ -297,4 +311,35 @@ func (s *Store) ChargeByID(ctx context.Context, id int64) (MonthlyCharge, error)
 			to_char(start_date, 'YYYY-MM-DD'), to_char(end_date, 'YYYY-MM-DD')
 		FROM monthly_charges WHERE id = $1`, id).Scan(&c.ID, &c.ProjectID, &c.Name, &c.AmountCents, &c.BillingDay, &c.StartDate, &c.EndDate)
 	return c, mapErr(err)
+}
+
+// TaskExtra is a priced task: extra work billed on top of the project price.
+type TaskExtra struct {
+	TaskID     int64   `json:"task_id"`
+	Title      string  `json:"title"`
+	PriceCents int64   `json:"price_cents"`
+	Status     string  `json:"status"`
+	DoneOn     *string `json:"done_on"` // owed from this day; nil while not done
+}
+
+// TaskExtras loads the approved priced tasks grouped by project (projectID 0 = all).
+func (s *Store) TaskExtras(ctx context.Context, projectID int64) (map[int64][]TaskExtra, error) {
+	rows, err := s.pool.Query(ctx, `SELECT project_id, id, title, price_cents, status,
+			CASE WHEN status = 'done' THEN to_char(COALESCE(done_at, updated_at), 'YYYY-MM-DD') END
+		FROM tasks WHERE price_cents > 0 AND status IN ('todo', 'in_progress', 'done') AND ($1 = 0 OR project_id = $1)
+		ORDER BY done_at NULLS LAST, id`, projectID)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	defer rows.Close()
+	out := map[int64][]TaskExtra{}
+	for rows.Next() {
+		var pid int64
+		var e TaskExtra
+		if err := rows.Scan(&pid, &e.TaskID, &e.Title, &e.PriceCents, &e.Status, &e.DoneOn); err != nil {
+			return nil, err
+		}
+		out[pid] = append(out[pid], e)
+	}
+	return out, rows.Err()
 }

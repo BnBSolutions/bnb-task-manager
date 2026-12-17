@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { EstimateInput, Empty, ErrorText, Field, Loading } from "../components/ui";
 import { useI18n } from "../i18n";
 import { api } from "../lib/api";
-import { fmtDateTime } from "../lib/format";
+import { fmtDateTime, parseMoney } from "../lib/format";
 import { useInbox, useInvalidateWork, useSettings, useUpdateTask, useUsers } from "../lib/queries";
 import type { Task } from "../lib/types";
 
@@ -77,6 +77,8 @@ function Proposal({ task }: { task: Task }) {
   const [estimate, setEstimate] = useState(60);
   const [day, setDay] = useState("");
   const [assignee, setAssignee] = useState<number | "">("");
+  const [price, setPrice] = useState("");
+  const priceCents = parseMoney(price);
   const defaultAssignee = users.data?.find((u) => u.is_developer)?.id ?? "";
   return (
     <div className="card" style={{ borderColor: "var(--amber)" }}>
@@ -94,6 +96,9 @@ function Proposal({ task }: { task: Task }) {
         </Field>
         <Field label={t("plannedDate")}>
           <input className="input" type="date" value={day || settings.data?.today || ""} onChange={(e) => setDay(e.target.value)} />
+        </Field>
+        <Field label={`${t("taskPrice")} (${task.currency})`} hint={t("taskPriceHint")}>
+          <input className="input" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0" />
         </Field>
         <Field label={t("assignee")}>
           <select className="input" value={assignee === "" ? defaultAssignee : assignee} onChange={(e) => setAssignee(e.target.value ? Number(e.target.value) : "")}>
@@ -113,7 +118,7 @@ function Proposal({ task }: { task: Task }) {
         </button>
         <button
           className="btn primary"
-          disabled={update.isPending}
+          disabled={update.isPending || priceCents === null}
           onClick={() => {
             const a = assignee === "" ? defaultAssignee : assignee;
             update.mutate({
@@ -121,6 +126,7 @@ function Proposal({ task }: { task: Task }) {
               patch: {
                 status: "todo",
                 estimate_minutes: estimate,
+                price_cents: priceCents ?? 0,
                 planned_date: day || settings.data?.today || null,
                 assignee_id: a === "" ? null : a,
               },

@@ -15,9 +15,10 @@ import { keys, useInvalidateWork, useProject } from "../../lib/queries";
 import { STAGES, type ProjectDetail, type Stage } from "../../lib/types";
 
 type Tab = "tasks" | "files" | "payments" | "partners" | "messages";
-import { ChargesCard, PaymentsTab } from "./Payments";
+import { ChargesCard, ExtrasCard, PaymentsTab } from "./Payments";
 
 export function ProjectPage() {
+  const [openTask, setOpenTask] = useState<number | null>(null);
   const id = Number(useParams().id);
   const { t, locale } = useI18n();
   const detail = useProject(id);
@@ -138,7 +139,9 @@ export function ProjectPage() {
       {tab === "payments" && (
         <>
           <PaymentsTab detail={detail.data} />
+          <ExtrasCard detail={detail.data} onOpen={setOpenTask} />
           <ChargesCard detail={detail.data} />
+          {openTask !== null && <TaskModal taskId={openTask} onClose={() => setOpenTask(null)} />}
         </>
       )}
       {tab === "partners" && <ProjectPartners detail={detail.data} />}

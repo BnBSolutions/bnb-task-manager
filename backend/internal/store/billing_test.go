@@ -81,3 +81,22 @@ func TestBillingTiedMonths(t *testing.T) {
 		t.Fatalf("advance: %+v %+v", p, months)
 	}
 }
+
+func TestBillingExtras(t *testing.T) {
+	// Price paid in full; one extra task done (owed since its done day), one not done yet.
+	done := "2026-12-12"
+	p := Project{PriceCents: 100000, PaymentDue: ptr("2026-11-01"), PaidCents: 100000, extras: []TaskExtra{
+		{TaskID: 1, PriceCents: 20000, Status: "done", DoneOn: &done},
+		{TaskID: 2, PriceCents: 5000, Status: "todo"},
+	}}
+	p.applyBilling("2026-12-17", nil, nil)
+	if p.ExtrasCents != 25000 || p.ExtrasBilled != 20000 || p.BilledCents != 120000 || p.RemainingCents != 20000 ||
+		*p.NextDue != done || !p.Overdue {
+		t.Fatalf("unexpected %+v", p)
+	}
+	p.PaidCents = 120000
+	p.applyBilling("2026-12-17", nil, nil)
+	if p.RemainingCents != 0 || p.Overdue {
+		t.Fatalf("paid up: %+v", p)
+	}
+}

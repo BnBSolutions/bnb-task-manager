@@ -330,4 +330,10 @@ export const en: Dict = {
   partnerDealHint: "For example: we receive 100 USD every month. Mark the paid months below.",
   noPartnerDeals: "No deals with this partner.",
   projectLate: "Project late",
+  taskPrice: "Separate price (optional)",
+  taskPriceHint: "Extra work: added to what the client owes once the task is done.",
+  extraWork: "Extra work",
+  extraBilled: "Billed",
+  extraPending: "Billed when done",
+  extrasTotal: "Extra work: {sum}",
 };

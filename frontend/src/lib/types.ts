@@ -73,6 +73,8 @@ export interface Project {
   currency: string;
   payment_due: string | null;
   monthly_cents: number;
+  extras_cents: number;
+  extras_billed_cents: number;
   billed_cents: number;
   next_due: string | null;
   overdue: boolean;
@@ -100,6 +102,8 @@ export interface Task {
   stage: Stage;
   status: TaskStatus;
   estimate_minutes: number;
+  price_cents: number;
+  currency: string;
   deadline: string | null;
   planned_date: string | null;
   assignee_id: number | null;
@@ -323,6 +327,8 @@ export interface AccountProject {
   currency: string;
   price_cents: number;
   monthly_cents: number;
+  extras_cents: number;
+  extras_billed_cents: number;
   billed_cents: number;
   paid_cents: number;
   remaining_cents: number;
@@ -337,6 +343,7 @@ export interface AccountTask {
   stage: Stage;
   status: TaskStatus;
   estimate_minutes: number;
+  price_cents: number;
   planned_date: string | null;
   mine: boolean;
 }

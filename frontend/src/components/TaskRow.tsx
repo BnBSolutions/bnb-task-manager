@@ -1,5 +1,5 @@
 import { useI18n } from "../i18n";
-import { fmtDate } from "../lib/format";
+import { fmtDate, fmtMoney } from "../lib/format";
 import { useUpdateTask } from "../lib/queries";
 import type { Task } from "../lib/types";
 import { StatusBadge, TaskTick, useMinutes } from "./ui";
@@ -36,6 +36,11 @@ export function TaskRow({
       </div>
       <div className="meta">
         {task.late && <span className="badge red">{t("late")}</span>}
+        {task.price_cents > 0 && (
+          <span className="badge green" title={t("extraWork")}>
+            +{fmtMoney(task.price_cents, task.currency, locale)}
+          </span>
+        )}
         {task.status === "in_progress" && <StatusBadge status={task.status} />}
         {task.comment_count > 0 && <span title={t("comments")}>💬 {task.comment_count}</span>}
         {task.file_count > 0 && <span title={t("attachments")}>📎 {task.file_count}</span>}

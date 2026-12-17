@@ -12,37 +12,41 @@ var Stages = []string{"tz", "production", "deploy", "testing", "handover", "main
 
 // Project is a site or app built for a client, with computed progress and money totals.
 type Project struct {
-	ID             int64     `json:"id"`
-	ClientID       *int64    `json:"client_id"`
-	ClientName     *string   `json:"client_name"`
-	Name           string    `json:"name"`
-	Kinds          []string  `json:"kinds"`
-	OwnProduct     bool      `json:"own_product"`
-	Country        string    `json:"country"`
-	Description    string    `json:"description"`
-	Deadline       *string   `json:"deadline"`
-	PriceCents     int64     `json:"price_cents"`
-	Currency       string    `json:"currency"`
-	PaymentDue     *string   `json:"payment_due"`
-	MonthlyCents   int64     `json:"monthly_cents"` // sum of the charges running this month
-	BilledCents    int64     `json:"billed_cents"`  // price + every monthly charge billed so far
-	NextDue        *string   `json:"next_due"`      // date of the oldest obligation not yet paid
-	Overdue        bool      `json:"overdue"`
-	Stage          string    `json:"stage"`
-	Status         string    `json:"status"`
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
-	PaidCents      int64     `json:"paid_cents"`
-	RemainingCents int64     `json:"remaining_cents"`
-	TasksTotal     int       `json:"tasks_total"`
-	TasksDone      int       `json:"tasks_done"`
-	MinutesTotal   int       `json:"minutes_total"`
-	MinutesDone    int       `json:"minutes_done"`
-	Progress       int       `json:"progress"`
-	LateTasks      int       `json:"late_tasks"`
-	Late           bool      `json:"late"` // active, deadline passed, not handed over yet
-	OpenQuestions  int       `json:"open_questions"`
-	Proposals      int       `json:"proposals"`
+	ID           int64    `json:"id"`
+	ClientID     *int64   `json:"client_id"`
+	ClientName   *string  `json:"client_name"`
+	Name         string   `json:"name"`
+	Kinds        []string `json:"kinds"`
+	OwnProduct   bool     `json:"own_product"`
+	Country      string   `json:"country"`
+	Description  string   `json:"description"`
+	Deadline     *string  `json:"deadline"`
+	PriceCents   int64    `json:"price_cents"`
+	Currency     string   `json:"currency"`
+	PaymentDue   *string  `json:"payment_due"`
+	MonthlyCents int64    `json:"monthly_cents"`       // sum of the charges running this month
+	ExtrasCents  int64    `json:"extras_cents"`        // priced tasks (extra work), done or not
+	ExtrasBilled int64    `json:"extras_billed_cents"` // of which done, so owed
+
+	extras         []TaskExtra // loaded before applyBilling
+	BilledCents    int64       `json:"billed_cents"` // price + every monthly charge billed so far
+	NextDue        *string     `json:"next_due"`     // date of the oldest obligation not yet paid
+	Overdue        bool        `json:"overdue"`
+	Stage          string      `json:"stage"`
+	Status         string      `json:"status"`
+	CreatedAt      time.Time   `json:"created_at"`
+	UpdatedAt      time.Time   `json:"updated_at"`
+	PaidCents      int64       `json:"paid_cents"`
+	RemainingCents int64       `json:"remaining_cents"`
+	TasksTotal     int         `json:"tasks_total"`
+	TasksDone      int         `json:"tasks_done"`
+	MinutesTotal   int         `json:"minutes_total"`
+	MinutesDone    int         `json:"minutes_done"`
+	Progress       int         `json:"progress"`
+	LateTasks      int         `json:"late_tasks"`
+	Late           bool        `json:"late"` // active, deadline passed, not handed over yet
+	OpenQuestions  int         `json:"open_questions"`
+	Proposals      int         `json:"proposals"`
 }
 
 // projectSelect needs $1 = today's local date (YYYY-MM-DD).
@@ -120,7 +124,12 @@ func (s *Store) ListProjects(ctx context.Context, today, status string) ([]Proje
 	if err != nil {
 		return nil, err
 	}
+	extras, err := s.TaskExtras(ctx, 0)
+	if err != nil {
+		return nil, err
+	}
 	for i := range out {
+		out[i].extras = extras[out[i].ID]
 		out[i].applyBilling(today, charges[out[i].ID], periods[out[i].ID])
 	}
 	return out, nil
@@ -140,6 +149,11 @@ func (s *Store) ProjectByID(ctx context.Context, today string, id int64) (Projec
 	if err != nil {
 		return p, err
 	}
+	extras, err := s.TaskExtras(ctx, id)
+	if err != nil {
+		return p, err
+	}
+	p.extras = extras[id]
 	p.applyBilling(today, charges[id], periods[id])
 	return p, nil
 }

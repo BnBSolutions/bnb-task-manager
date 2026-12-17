@@ -43,6 +43,9 @@ func (s *Server) taskChanged(u store.User, before, t store.Task) {
 	if before.Stage != t.Stage {
 		n.Activity(u, telegram.CatTasks, "task_stage", p, title, telegram.Stage(before.Stage), telegram.Stage(t.Stage))
 	}
+	if before.PriceCents != t.PriceCents {
+		n.Activity(u, telegram.CatMoney, "task_priced", p, title, money(t.PriceCents, t.Currency))
+	}
 	if before.Title != t.Title || before.Description != t.Description || before.EstimateMinutes != t.EstimateMinutes ||
 		before.ProjectID != t.ProjectID {
 		n.Activity(u, telegram.CatTasks, "task_edited", p, title)

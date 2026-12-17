@@ -19,6 +19,8 @@ type Task struct {
 	Stage            string     `json:"stage"`
 	Status           string     `json:"status"`
 	EstimateMinutes  int        `json:"estimate_minutes"`
+	PriceCents       int64      `json:"price_cents"` // extra work billed on top of the project, once done
+	Currency         string     `json:"currency"`    // the project's
 	Deadline         *string    `json:"deadline"`
 	PlannedDate      *string    `json:"planned_date"`
 	AssigneeID       *int64     `json:"assignee_id"`
@@ -35,7 +37,7 @@ type Task struct {
 }
 
 // taskSelect needs $1 = today's local date.
-const taskSelect = `SELECT t.id, t.project_id, p.name, t.title, t.description, t.stage, t.status, t.estimate_minutes,
+const taskSelect = `SELECT t.id, t.project_id, p.name, t.title, t.description, t.stage, t.status, t.estimate_minutes, t.price_cents, p.currency,
 	to_char(t.deadline, 'YYYY-MM-DD'), to_char(t.planned_date, 'YYYY-MM-DD'), t.assignee_id, u.name, t.sort_order,
 	t.done_at, t.proposed_by_client, COALESCE(pc.name, NULLIF(sc.name, ''), NULLIF(sl.label, '')),
 	(SELECT count(*) FROM messages m WHERE m.task_id = t.id),
@@ -52,7 +54,7 @@ LEFT JOIN clients pc ON pc.id = t.proposed_by_client`
 func scanTask(row pgx.Row) (Task, error) {
 	var t Task
 	err := row.Scan(&t.ID, &t.ProjectID, &t.ProjectName, &t.Title, &t.Description, &t.Stage, &t.Status,
-		&t.EstimateMinutes, &t.Deadline, &t.PlannedDate, &t.AssigneeID, &t.AssigneeName, &t.SortOrder,
+		&t.EstimateMinutes, &t.PriceCents, &t.Currency, &t.Deadline, &t.PlannedDate, &t.AssigneeID, &t.AssigneeName, &t.SortOrder,
 		&t.DoneAt, &t.ProposedByClient, &t.ProposedBy, &t.CommentCount, &t.FileCount, &t.Late, &t.CreatedAt, &t.UpdatedAt)
 	return t, mapErr(err)
 }
@@ -126,6 +128,7 @@ type TaskInput struct {
 	Stage           Opt[string] `json:"stage"`
 	Status          Opt[string] `json:"status"`
 	EstimateMinutes Opt[int]    `json:"estimate_minutes"`
+	PriceCents      Opt[int64]  `json:"price_cents"`
 	Deadline        Opt[string] `json:"deadline"`
 	PlannedDate     Opt[string] `json:"planned_date"`
 	AssigneeID      Opt[int64]  `json:"assignee_id"`
@@ -150,13 +153,13 @@ func (s *Store) CreateTask(ctx context.Context, in TaskInput, meta NewTaskMeta) 
 	var id int64
 	err := s.pool.QueryRow(ctx, `INSERT INTO tasks
 		(project_id, title, description, stage, status, estimate_minutes, deadline, planned_date, assignee_id,
-		 created_by, proposed_by_client, done_at, sort_order)
-		VALUES ($1, $2, $3, $4, $5::text, $6, $7::date, $8::date, $9, $10, $11,
+		 created_by, proposed_by_client, price_cents, done_at, sort_order)
+		VALUES ($1, $2, $3, $4, $5::text, $6, $7::date, $8::date, $9, $10, $11, $12,
 		        CASE WHEN $5::text = 'done' THEN now() END,
 		        COALESCE((SELECT max(sort_order) + 1 FROM tasks WHERE planned_date IS NOT DISTINCT FROM $8::date), 0))
 		RETURNING id`,
 		val(in.ProjectID), val(in.Title), val(in.Description), stage, status, val(in.EstimateMinutes),
-		in.Deadline.Value, in.PlannedDate.Value, in.AssigneeID.Value, meta.CreatedBy, meta.ProposedByClient).Scan(&id)
+		in.Deadline.Value, in.PlannedDate.Value, in.AssigneeID.Value, meta.CreatedBy, meta.ProposedByClient, val(in.PriceCents)).Scan(&id)
 	return id, mapErr(err)
 }
 
@@ -168,6 +171,7 @@ func (s *Store) UpdateTask(ctx context.Context, id int64, in TaskInput) error {
 	addReq(&u, "description", in.Description)
 	addReq(&u, "stage", in.Stage)
 	addReq(&u, "estimate_minutes", in.EstimateMinutes)
+	addReq(&u, "price_cents", in.PriceCents)
 	addOpt(&u, "deadline", in.Deadline)
 	addOpt(&u, "planned_date", in.PlannedDate)
 	addOpt(&u, "assignee_id", in.AssigneeID)

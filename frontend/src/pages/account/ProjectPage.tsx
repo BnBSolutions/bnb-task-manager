@@ -65,12 +65,12 @@ export function AccountProjectPage({ me }: { me: AccountMe }) {
         <div className="card-head">
           <h2>{t("tasks")}</h2>
         </div>
-        {work.length === 0 ? <Empty>{t("noTasks")}</Empty> : work.map((task) => <TaskLine key={task.id} task={task} />)}
+        {work.length === 0 ? <Empty>{t("noTasks")}</Empty> : work.map((task) => <TaskLine key={task.id} task={task} currency={d.project.currency} />)}
         {waiting.length > 0 && (
           <>
             <h3 style={{ margin: "16px 0 6px" }}>{t("proposals")}</h3>
             {waiting.map((task) => (
-              <TaskLine key={task.id} task={task} />
+              <TaskLine key={task.id} task={task} currency={d.project.currency} />
             ))}
           </>
         )}
@@ -119,6 +119,12 @@ function AccountMoney({ detail }: { detail: AccountProjectDetail }) {
           </div>
         </div>
       </div>
+      {p.extras_cents > 0 && (
+        <div className="small muted" style={{ marginTop: 8 }}>
+          {t("extrasTotal", { sum: money(p.extras_cents) })}
+          {p.extras_billed_cents < p.extras_cents && ` · ${t("extraPending")}: ${money(p.extras_cents - p.extras_billed_cents)}`}
+        </div>
+      )}
       {p.next_due && p.remaining_cents > 0 && (
         <div className="small muted" style={{ marginTop: 8 }}>
           {t("nextPayment")}: {fmtDate(p.next_due, locale)}
@@ -148,7 +154,7 @@ function AccountMoney({ detail }: { detail: AccountProjectDetail }) {
   );
 }
 
-function TaskLine({ task }: { task: AccountTask }) {
+function TaskLine({ task, currency }: { task: AccountTask; currency: string }) {
   const fmt = useMinutes();
   const { t, locale } = useI18n();
   return (
@@ -164,6 +170,11 @@ function TaskLine({ task }: { task: AccountTask }) {
         {task.status !== "todo" && task.status !== "done" && task.status !== "proposed" && <StatusBadge status={task.status} />}
         {task.planned_date && task.status !== "done" && <span>{fmtDate(task.planned_date, locale, { day: "numeric", month: "short" })}</span>}
         {task.estimate_minutes > 0 && <span>{fmt(task.estimate_minutes)}</span>}
+        {task.price_cents > 0 && (
+          <span className="badge green" title={t("extraWork")}>
+            +{fmtMoney(task.price_cents, currency, locale)}
+          </span>
+        )}
       </div>
     </div>
   );
