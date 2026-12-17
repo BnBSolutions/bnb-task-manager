@@ -20,7 +20,8 @@ func TestPasswordRoundTrip(t *testing.T) {
 
 func TestLimiter(t *testing.T) {
 	l := NewLimiter(2, time.Minute)
-	if !l.Allow("a") || !l.Allow("a") {
+	first, second := l.Allow("a"), l.Allow("a")
+	if !first || !second {
 		t.Fatal("first two attempts must pass")
 	}
 	if l.Allow("a") {
@@ -32,7 +33,8 @@ func TestLimiter(t *testing.T) {
 }
 
 func TestRandomTokenUnique(t *testing.T) {
-	if RandomToken(24) == RandomToken(24) {
+	a, b := RandomToken(24), RandomToken(24)
+	if a == b {
 		t.Fatal("tokens must differ")
 	}
 }

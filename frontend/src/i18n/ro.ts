@@ -1,6 +1,5 @@
 // Romanian is the source dictionary; ru.ts and en.ts must have the same keys.
 export const ro = {
-  appName: "Task Manager",
   loading: "Se încarcă…",
   save: "Salvează",
   saved: "Salvat",
@@ -11,15 +10,11 @@ export const ro = {
   create: "Creează",
   close: "Închide",
   confirmDelete: "Sigur ștergi? Acțiunea nu poate fi anulată.",
-  none: "—",
   search: "Caută…",
   all: "Toți",
   copy: "Copiază",
   copied: "Copiat!",
-  open: "Deschide",
   send: "Trimite",
-  yes: "Da",
-  no: "Nu",
   hoursShort: "h",
   minutesShort: "m",
   errorGeneric: "Ceva n-a mers. Încearcă din nou.",
@@ -66,7 +61,6 @@ export const ro = {
   todayTasks: "Taskurile de azi",
   nothingToday: "Nimic planificat pentru azi. Pune taskuri din Planificare.",
   lateTasks: "Întârziate",
-  noLate: "Nicio întârziere. Bravo!",
   activeProjects: "Proiecte active",
   openQuestions: "întrebări de la clienți",
   pendingProposals: "propuneri de aprobat",
@@ -98,7 +92,6 @@ export const ro = {
   tabFiles: "Contract și TZ",
   tabPayments: "Plăți",
   tabMessages: "Discuție cu clientul",
-  tabLinks: "Linkuri pentru client",
   deleteProject: "Șterge proiectul",
   stageHint: "Apasă pe o etapă ca să muți proiectul acolo.",
 
@@ -130,7 +123,6 @@ export const ro = {
   prevWeek: "‹",
   nextWeek: "›",
   capacity: "{used} din {cap}",
-  dropHere: "Trage aici",
   everyone: "Toată echipa",
   workday: "Program 11:00–24:00",
 
@@ -167,7 +159,6 @@ export const ro = {
   pay_advance: "Avans",
   pay_payment: "Plată",
   noPayments: "Nicio plată încă.",
-  total: "Total",
 
   // messages
   noMessages: "Niciun mesaj încă.",
@@ -175,14 +166,7 @@ export const ro = {
   markAnswered: "Marchează răspuns",
   fromClient: "Client",
 
-  // share links
-  linkPropose: "Poate propune taskuri",
-  linkView: "Doar vede progresul",
-  createLink: "Creează link",
   revoke: "Dezactivează",
-  revoked: "Dezactivat",
-  linkLabel: "Pentru cine (opțional)",
-  linksHint: "Clientul deschide linkul fără parolă. Vede progresul și poate pune întrebări. Cu „Poate propune taskuri” poate și propune taskuri, pe care le aprobi tu.",
 
   // inbox
   inbox: "De răspuns",
@@ -253,7 +237,6 @@ export const ro = {
 
   monthlyHint: "Plățile lunare (API, hosting, mentenanță) le adaugi în proiect, la tabul Plăți.",
   monthlyCharges: "Plăți lunare",
-  addCharge: "Adaugă plată lunară",
   chargeName: "Pentru ce (ex. API, hosting)",
   endDate: "Până la (opțional)",
   noCharges: "Nicio plată lunară.",
@@ -266,13 +249,11 @@ export const ro = {
   nextPayment: "Următoarea plată",
 
   // portal
-  portalTitle: "Progresul proiectului",
   portalAsk: "Ai o întrebare? Scrie-ne aici…",
   portalPropose: "Propune un task",
   portalProposeHint: "Descrie ce vrei să adăugăm. Echipa îl aprobă și îți spune când va fi gata.",
   portalProposed: "Propunerea a fost trimisă. Mulțumim!",
   portalWaiting: "Așteaptă aprobarea",
-  portalInvalid: "Linkul nu mai este valabil. Cere unul nou de la echipă.",
   portalTelegram: "Primește noutățile în Telegram",
   portalConversation: "Discuție",
   poweredBy: "Realizat de BNB Innovate",
@@ -377,7 +358,6 @@ export const ro = {
   addPartnerDeal: "Adaugă o înțelegere",
   partnerDealHint: "De exemplu: primim 100 USD în fiecare lună. Bifezi lunile achitate mai jos.",
   noPartnerDeals: "Nicio înțelegere cu acest partener.",
-  monthsSoFar: "{n} luni",
 };
 
 export type Dict = typeof ro;

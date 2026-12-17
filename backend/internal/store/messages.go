@@ -15,7 +15,6 @@ type Message struct {
 	TaskID         *int64    `json:"task_id"`
 	TaskTitle      *string   `json:"task_title"`
 	AuthorUserID   *int64    `json:"author_user_id"`
-	AuthorShareID  *int64    `json:"author_share_id"`
 	AuthorClientID *int64    `json:"author_client_id"`
 	AuthorName     string    `json:"author_name"`
 	FromClient     bool      `json:"from_client"`
@@ -25,7 +24,7 @@ type Message struct {
 	CreatedAt      time.Time `json:"created_at"`
 }
 
-const messageSelect = `SELECT m.id, m.project_id, p.name, m.task_id, t.title, m.author_user_id, m.author_share_id, m.author_client_id,
+const messageSelect = `SELECT m.id, m.project_id, p.name, m.task_id, t.title, m.author_user_id, m.author_client_id,
 	COALESCE(u.name, ac.name, NULLIF(c.name, ''), NULLIF(s.label, ''), ''),
 	m.author_share_id IS NOT NULL OR m.author_client_id IS NOT NULL,
 	m.body, m.is_question, m.resolved, m.created_at
@@ -43,7 +42,7 @@ func collectMessages(rows pgx.Rows, err error) ([]Message, error) {
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Message, error) {
 		var m Message
-		err := r.Scan(&m.ID, &m.ProjectID, &m.ProjectName, &m.TaskID, &m.TaskTitle, &m.AuthorUserID, &m.AuthorShareID,
+		err := r.Scan(&m.ID, &m.ProjectID, &m.ProjectName, &m.TaskID, &m.TaskTitle, &m.AuthorUserID,
 			&m.AuthorClientID, &m.AuthorName, &m.FromClient, &m.Body, &m.IsQuestion, &m.Resolved, &m.CreatedAt)
 		return m, err
 	})
@@ -67,9 +66,9 @@ func (s *Store) OpenQuestions(ctx context.Context) ([]Message, error) {
 // CreateMessage inserts a message and returns it.
 func (s *Store) CreateMessage(ctx context.Context, m Message) (Message, error) {
 	var id int64
-	err := s.pool.QueryRow(ctx, `INSERT INTO messages (project_id, task_id, author_user_id, author_share_id, body, is_question, author_client_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-		m.ProjectID, m.TaskID, m.AuthorUserID, m.AuthorShareID, m.Body, m.IsQuestion, m.AuthorClientID).Scan(&id)
+	err := s.pool.QueryRow(ctx, `INSERT INTO messages (project_id, task_id, author_user_id, body, is_question, author_client_id)
+		VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+		m.ProjectID, m.TaskID, m.AuthorUserID, m.Body, m.IsQuestion, m.AuthorClientID).Scan(&id)
 	if err != nil {
 		return Message{}, mapErr(err)
 	}

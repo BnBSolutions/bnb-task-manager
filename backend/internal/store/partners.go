@@ -25,7 +25,7 @@ type Deal struct {
 	PartnerName    string        `json:"partner_name"`
 	PartnerType    *string       `json:"partner_type"`
 	Mode           string        `json:"mode"`
-	Recurrence     string        `json:"recurrence"` // once | monthly
+	Recurrence     string        `json:"recurrence"`   // once | monthly
 	AmountCents    int64         `json:"amount_cents"` // per month for a monthly deal
 	Percent        float64       `json:"percent"`
 	StartMonth     *string       `json:"start_month"` // first day of the first month
@@ -44,7 +44,7 @@ type Deal struct {
 type DealMonth struct {
 	Period    string `json:"period"` // first day of the month
 	Paid      bool   `json:"paid"`
-	Upcoming  bool   `json:"upcoming"` // the month has not started yet
+	Upcoming  bool   `json:"upcoming"`   // the month has not started yet
 	PaymentID *int64 `json:"payment_id"` // the payment that names this month
 }
 

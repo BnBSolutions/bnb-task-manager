@@ -14,7 +14,7 @@ type Config struct {
 	Port        string
 	DatabaseURL string
 	// PublicURL is the address people open in the browser, e.g. https://tasks.example.com.
-	// It is used to build client share links and Telegram links.
+	// It is used to build invite links and Telegram links.
 	PublicURL string
 	Location  *time.Location
 	// DayCapacityMinutes is how much planned work fits in one day before a warning shows.
@@ -23,6 +23,10 @@ type Config struct {
 	MorningSummaryHour int
 	MaxUploadBytes     int64
 	TelegramBotToken   string
+	// TrustProxy says a reverse proxy (Caddy) sits in front and sets
+	// X-Forwarded-For. Without it the header is ignored, so nobody can fake
+	// their address to get around the login limit.
+	TrustProxy bool
 
 	// Bootstrap admin, created only when the database has no users yet.
 	AdminEmail    string
@@ -61,6 +65,7 @@ func Load() (Config, error) {
 		MorningSummaryHour: morning,
 		MaxUploadBytes:     int64(maxMB) << 20,
 		TelegramBotToken:   os.Getenv("TELEGRAM_BOT_TOKEN"),
+		TrustProxy:         env("TRUST_PROXY", "false") == "true",
 		AdminEmail:         os.Getenv("ADMIN_EMAIL"),
 		AdminPassword:      os.Getenv("ADMIN_PASSWORD"),
 		AdminName:          env("ADMIN_NAME", "Admin"),

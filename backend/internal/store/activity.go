@@ -21,14 +21,6 @@ func (s *Store) PaymentSubject(ctx context.Context, id int64) (Subject, error) {
 	return x, mapErr(err)
 }
 
-// ShareSubject describes a client link.
-func (s *Store) ShareSubject(ctx context.Context, id int64) (Subject, error) {
-	var x Subject
-	err := s.pool.QueryRow(ctx, `SELECT p.id, p.name, s.access FROM share_links s JOIN projects p ON p.id = s.project_id
-		WHERE s.id = $1`, id).Scan(&x.ProjectID, &x.ProjectName, &x.Kind)
-	return x, mapErr(err)
-}
-
 // FileSubject describes an uploaded file.
 func (s *Store) FileSubject(ctx context.Context, id int64) (Subject, error) {
 	var x Subject

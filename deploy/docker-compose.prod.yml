@@ -28,6 +28,7 @@ services:
     environment:
       DATABASE_URL: postgres://bnb:${POSTGRES_PASSWORD}@db:5432/bnb?sslmode=disable
       PUBLIC_URL: https://${DOMAIN:?set DOMAIN in .env}
+      TRUST_PROXY: "true" # Caddy sets X-Forwarded-For
     # No ports: only Caddy reaches the app.
 
   caddy:

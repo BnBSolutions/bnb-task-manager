@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { FileList } from "../components/Files";
-import { PartnerDeals } from "../components/Partners";
+import { PartnerDeals } from "../components/PartnerDeals";
 import { CopyButton, Empty, ErrorText, Loading, ProgressBar, StageBadge, useKinds } from "../components/ui";
 import { useI18n, type DictKey } from "../i18n";
 import { api } from "../lib/api";

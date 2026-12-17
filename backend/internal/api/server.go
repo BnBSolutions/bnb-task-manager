@@ -311,11 +311,11 @@ func securityHeaders(next http.Handler) http.Handler {
 	})
 }
 
-// clientIP returns the caller's address. Behind a proxy (Cloud Run, a load
-// balancer) the last X-Forwarded-For entry is the one the proxy itself added,
-// so it cannot be forged by the caller.
-func clientIP(r *http.Request) string {
-	if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
+// clientIP returns the caller's address. Behind a trusted proxy (TRUST_PROXY)
+// the last X-Forwarded-For entry is the one the proxy itself added, so it
+// cannot be forged by the caller; otherwise the header is ignored.
+func (s *Server) clientIP(r *http.Request) string {
+	if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" && s.cfg.TrustProxy {
 		parts := strings.Split(fwd, ",")
 		return strings.TrimSpace(parts[len(parts)-1])
 	}

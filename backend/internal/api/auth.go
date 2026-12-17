@@ -68,7 +68,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	if !s.login.Allow(clientIP(r)) {
+	if !s.login.Allow(s.clientIP(r)) {
 		writeError(w, http.StatusTooManyRequests, "too_many_attempts", "too many login attempts, try again later")
 		return
 	}

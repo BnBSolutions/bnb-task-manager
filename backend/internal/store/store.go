@@ -144,9 +144,6 @@ func execOne(ctx context.Context, q querier, sql string, args ...any) error {
 	return nil
 }
 
-// dateCol formats a DATE column as YYYY-MM-DD text so it scans into *string.
-func dateCol(col string) string { return fmt.Sprintf("to_char(%s, 'YYYY-MM-DD')", col) }
-
 // prefixed puts a table alias in front of every column of a comma list.
 func prefixed(prefix, cols string) string {
 	parts := strings.Split(cols, ",")
