@@ -336,4 +336,7 @@ export const ru: Dict = {
   extraBilled: "Выставлено",
   extraPending: "Будет выставлено после выполнения",
   extrasTotal: "Дополнительные работы: {sum}",
+  moneyPdf: "Скачать PDF по деньгам",
+  moneyPdfPeriod: "Деньги (PDF) · период",
+  moneyPdfAll: "Деньги (PDF) · всё",
 };

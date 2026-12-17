@@ -9,7 +9,7 @@ import { useInvalidateWork, useSettings } from "../../lib/queries";
 import { type ProjectDetail } from "../../lib/types";
 
 export function PaymentsTab({ detail }: { detail: ProjectDetail }) {
-  const { t, locale } = useI18n();
+  const { t, locale, lang } = useI18n();
   const p = detail.project;
   const invalidate = useInvalidateWork();
   const settings = useSettings();
@@ -33,6 +33,10 @@ export function PaymentsTab({ detail }: { detail: ProjectDetail }) {
       <div className="card">
         <div className="card-head">
           <h2>{t("tabPayments")}</h2>
+          <span className="spacer" />
+          <a className="btn sm" href={`/api/projects/${p.id}/money.pdf?lang=${lang}`} download>
+            ⬇ {t("moneyPdf")}
+          </a>
         </div>
         {detail.payments.length === 0 ? (
           <Empty>{t("noPayments")}</Empty>

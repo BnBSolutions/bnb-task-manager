@@ -95,6 +95,8 @@ func (s *Server) routes(mux *http.ServeMux) {
 	admin("GET /api/clients/{id}/deals", s.handleListClientDeals)
 	admin("POST /api/projects/{id}/deals", s.handleCreateDeal)
 	admin("POST /api/deals", s.handleCreateDeal)
+	admin("GET /api/projects/{id}/money.pdf", s.handleProjectMoneyPDF)
+	admin("GET /api/reports/money.pdf", s.handleCompanyMoneyPDF)
 	admin("PATCH /api/deals/{id}", s.handleUpdateDeal)
 	admin("DELETE /api/deals/{id}", s.handleDeleteDeal)
 	admin("POST /api/deals/{id}/payments", s.handleCreateDealPayment)

@@ -26,7 +26,7 @@ function shift(period: Period, anchor: string, dir: number): string {
 }
 
 export function ReportsPage() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const settings = useSettings();
   const users = useUsers();
   const [period, setPeriod] = useState<Period>("week");
@@ -67,6 +67,12 @@ export function ReportsPage() {
           ))}
         </select>
         <span className="spacer" />
+        <a className="btn" href={`/api/reports/money.pdf?lang=${lang}&from=${from}&to=${to}`} download>
+          {t("moneyPdfPeriod")}
+        </a>
+        <a className="btn" href={`/api/reports/money.pdf?lang=${lang}`} download>
+          {t("moneyPdfAll")}
+        </a>
         <button className="btn" onClick={() => window.print()}>
           🖶 {t("print")}
         </button>

@@ -365,6 +365,9 @@ export const ro = {
   extraBilled: "Facturat",
   extraPending: "Se facturează când e gata",
   extrasTotal: "Lucrări în plus: {sum}",
+  moneyPdf: "Descarcă PDF cu banii",
+  moneyPdfPeriod: "Bani (PDF) · perioada",
+  moneyPdfAll: "Bani (PDF) · tot",
 };
 
 export type Dict = typeof ro;

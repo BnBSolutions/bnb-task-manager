@@ -336,4 +336,7 @@ export const en: Dict = {
   extraBilled: "Billed",
   extraPending: "Billed when done",
   extrasTotal: "Extra work: {sum}",
+  moneyPdf: "Download money PDF",
+  moneyPdfPeriod: "Money (PDF) · period",
+  moneyPdfAll: "Money (PDF) · all",
 };
