@@ -113,18 +113,21 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request, u store.User) 
 
 func (s *Server) handleUpdateMe(w http.ResponseWriter, r *http.Request, u store.User) {
 	var in struct {
-		Name            store.Opt[string] `json:"name"`
-		Email           store.Opt[string] `json:"email"`
-		Lang            store.Opt[string] `json:"lang"`
-		IsDeveloper     store.Opt[bool]   `json:"is_developer"`
-		CurrentPassword string            `json:"current_password"`
-		NewPassword     string            `json:"new_password"`
+		Name             store.Opt[string]   `json:"name"`
+		Email            store.Opt[string]   `json:"email"`
+		Lang             store.Opt[string]   `json:"lang"`
+		IsDeveloper      store.Opt[bool]     `json:"is_developer"`
+		NotifyCategories store.Opt[[]string] `json:"notify_categories"`
+		NotifyOwn        store.Opt[bool]     `json:"notify_own"`
+		CurrentPassword  string              `json:"current_password"`
+		NewPassword      string              `json:"new_password"`
 	}
 	if err := decode(r, &in); err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	patch := store.UserPatch{Name: in.Name, Email: in.Email, Lang: in.Lang, IsDeveloper: in.IsDeveloper}
+	patch := store.UserPatch{Name: in.Name, Email: in.Email, Lang: in.Lang, IsDeveloper: in.IsDeveloper,
+		NotifyCategories: in.NotifyCategories, NotifyOwn: in.NotifyOwn}
 	if err := validateUserPatch(patch); err != nil {
 		s.fail(w, r, err)
 		return
@@ -161,7 +164,7 @@ func (s *Server) handleUpdateMe(w http.ResponseWriter, r *http.Request, u store.
 	writeJSON(w, http.StatusOK, updated)
 }
 
-func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request, u store.User) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"day_capacity_minutes": s.cfg.DayCapacityMinutes,
 		"timezone":             s.cfg.Location.String(),

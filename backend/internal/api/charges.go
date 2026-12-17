@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/BnBSolutions/bnb-task-manager/backend/internal/store"
+	"github.com/BnBSolutions/bnb-task-manager/backend/internal/telegram"
 )
 
 func validateCharge(in store.ChargeInput, creating bool) error {
@@ -27,7 +28,7 @@ func validateCharge(in store.ChargeInput, creating bool) error {
 	)
 }
 
-func (s *Server) handleCreateCharge(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleCreateCharge(w http.ResponseWriter, r *http.Request, u store.User) {
 	id, err := pathID(r)
 	if err != nil {
 		s.fail(w, r, err)
@@ -47,10 +48,13 @@ func (s *Server) handleCreateCharge(w http.ResponseWriter, r *http.Request, _ st
 		s.fail(w, r, err)
 		return
 	}
+	if pn, err := s.store.ProjectName(r.Context(), id); err == nil {
+		s.notify.Activity(u, telegram.CatMoney, "charge_added", pn.ProjectName, *in.Name.Value, money(*in.AmountCents.Value, pn.Currency))
+	}
 	writeJSON(w, http.StatusCreated, map[string]int64{"id": cid})
 }
 
-func (s *Server) handleUpdateCharge(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleUpdateCharge(w http.ResponseWriter, r *http.Request, u store.User) {
 	id, err := pathID(r)
 	if err != nil {
 		s.fail(w, r, err)
@@ -69,11 +73,25 @@ func (s *Server) handleUpdateCharge(w http.ResponseWriter, r *http.Request, _ st
 		s.fail(w, r, err)
 		return
 	}
+	if c, err := s.store.ChargeByID(r.Context(), id); err == nil {
+		if pn, err := s.store.ProjectName(r.Context(), c.ProjectID); err == nil {
+			if in.EndDate.Set && in.EndDate.Value != nil && !in.Name.Set && !in.AmountCents.Set {
+				s.notify.Activity(u, telegram.CatMoney, "charge_stopped", c.Name, pn.ProjectName, telegram.Date(*in.EndDate.Value))
+			} else {
+				s.notify.Activity(u, telegram.CatMoney, "charge_edited", c.Name, pn.ProjectName)
+			}
+		}
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Server) handleDeleteCharge(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleDeleteCharge(w http.ResponseWriter, r *http.Request, u store.User) {
 	id, err := pathID(r)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	c, err := s.store.ChargeByID(r.Context(), id)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -82,11 +100,14 @@ func (s *Server) handleDeleteCharge(w http.ResponseWriter, r *http.Request, _ st
 		s.fail(w, r, err)
 		return
 	}
+	if pn, err := s.store.ProjectName(r.Context(), c.ProjectID); err == nil {
+		s.notify.Activity(u, telegram.CatMoney, "charge_deleted", c.Name, pn.ProjectName)
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
 // handlePayChargeMonth records the payment of one month of a monthly charge.
-func (s *Server) handlePayChargeMonth(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handlePayChargeMonth(w http.ResponseWriter, r *http.Request, u store.User) {
 	id, err := pathID(r)
 	if err != nil {
 		s.fail(w, r, err)
@@ -140,6 +161,10 @@ func (s *Server) handlePayChargeMonth(w http.ResponseWriter, r *http.Request, _ 
 	if err != nil {
 		s.fail(w, r, err)
 		return
+	}
+	if pn, err := s.store.ProjectName(r.Context(), c.ProjectID); err == nil {
+		month := in.Period[5:7] + "." + in.Period[:4]
+		s.notify.Activity(u, telegram.CatMoney, "month_paid", pn.ProjectName, c.Name, month, money(c.AmountCents, pn.Currency))
 	}
 	writeJSON(w, http.StatusCreated, p)
 }

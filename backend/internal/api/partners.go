@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/BnBSolutions/bnb-task-manager/backend/internal/store"
+	"github.com/BnBSolutions/bnb-task-manager/backend/internal/telegram"
 )
 
 var (
@@ -60,7 +61,7 @@ func validateDeal(in store.DealInput, creating bool) error {
 	return nil
 }
 
-func (s *Server) handleListClientDeals(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleListClientDeals(w http.ResponseWriter, r *http.Request, u store.User) {
 	id, err := pathID(r)
 	if err != nil {
 		s.fail(w, r, err)
@@ -74,7 +75,7 @@ func (s *Server) handleListClientDeals(w http.ResponseWriter, r *http.Request, _
 	writeJSON(w, http.StatusOK, out)
 }
 
-func (s *Server) handleCreateDeal(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleCreateDeal(w http.ResponseWriter, r *http.Request, u store.User) {
 	projectID, err := pathID(r)
 	if err != nil {
 		s.fail(w, r, err)
@@ -107,10 +108,11 @@ func (s *Server) handleCreateDeal(w http.ResponseWriter, r *http.Request, _ stor
 		s.fail(w, r, err)
 		return
 	}
+	s.notify.Activity(u, telegram.CatMoney, "deal_added", d.ProjectName, d.PartnerName, dealTerms(d))
 	writeJSON(w, http.StatusCreated, d)
 }
 
-func (s *Server) handleUpdateDeal(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleUpdateDeal(w http.ResponseWriter, r *http.Request, u store.User) {
 	id, err := pathID(r)
 	if err != nil {
 		s.fail(w, r, err)
@@ -135,11 +137,17 @@ func (s *Server) handleUpdateDeal(w http.ResponseWriter, r *http.Request, _ stor
 		s.fail(w, r, err)
 		return
 	}
+	s.notify.Activity(u, telegram.CatMoney, "deal_edited", d.PartnerName, d.ProjectName, dealTerms(d))
 	writeJSON(w, http.StatusOK, d)
 }
 
-func (s *Server) handleDeleteDeal(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleDeleteDeal(w http.ResponseWriter, r *http.Request, u store.User) {
 	id, err := pathID(r)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	d, err := s.store.DealByID(r.Context(), id)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -148,10 +156,11 @@ func (s *Server) handleDeleteDeal(w http.ResponseWriter, r *http.Request, _ stor
 		s.fail(w, r, err)
 		return
 	}
+	s.notify.Activity(u, telegram.CatMoney, "deal_deleted", d.PartnerName, d.ProjectName)
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Server) handleCreateDealPayment(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleCreateDealPayment(w http.ResponseWriter, r *http.Request, u store.User) {
 	id, err := pathID(r)
 	if err != nil {
 		s.fail(w, r, err)
@@ -177,7 +186,8 @@ func (s *Server) handleCreateDealPayment(w http.ResponseWriter, r *http.Request,
 		s.fail(w, r, err)
 		return
 	}
-	if _, err := s.store.DealByID(r.Context(), id); err != nil {
+	d, err := s.store.DealByID(r.Context(), id)
+	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -188,11 +198,21 @@ func (s *Server) handleCreateDealPayment(w http.ResponseWriter, r *http.Request,
 		s.fail(w, r, err)
 		return
 	}
+	key := "deal_paid"
+	if d.Mode == "receive" {
+		key = "deal_received"
+	}
+	s.notify.Activity(u, telegram.CatMoney, key, d.PartnerName, d.ProjectName, money(p.AmountCents, d.Currency))
 	writeJSON(w, http.StatusCreated, p)
 }
 
-func (s *Server) handleDeleteDealPayment(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleDeleteDealPayment(w http.ResponseWriter, r *http.Request, u store.User) {
 	id, err := pathID(r)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	x, err := s.store.DealPaymentSubject(r.Context(), id)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -201,5 +221,6 @@ func (s *Server) handleDeleteDealPayment(w http.ResponseWriter, r *http.Request,
 		s.fail(w, r, err)
 		return
 	}
+	s.notify.Activity(u, telegram.CatMoney, "deal_pay_deleted", x.Name, x.ProjectName, money(x.AmountCents, x.Currency))
 	w.WriteHeader(http.StatusNoContent)
 }

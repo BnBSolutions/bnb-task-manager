@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/BnBSolutions/bnb-task-manager/backend/internal/store"
+	"github.com/BnBSolutions/bnb-task-manager/backend/internal/telegram"
 )
 
 func (s *Server) handleUploadFile(w http.ResponseWriter, r *http.Request, u store.User) {
@@ -76,10 +77,13 @@ func (s *Server) handleUploadFile(w http.ResponseWriter, r *http.Request, u stor
 		s.fail(w, r, err)
 		return
 	}
+	if pn, err := s.store.ProjectName(r.Context(), projectID); err == nil {
+		s.notify.Activity(u, telegram.CatFiles, "file_uploaded", pn.ProjectName, telegram.Word(kind), name)
+	}
 	writeJSON(w, http.StatusCreated, map[string]int64{"id": id})
 }
 
-func (s *Server) handleDownloadFile(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleDownloadFile(w http.ResponseWriter, r *http.Request, u store.User) {
 	id, err := pathID(r)
 	if err != nil {
 		s.fail(w, r, err)
@@ -102,8 +106,13 @@ func (s *Server) handleDownloadFile(w http.ResponseWriter, r *http.Request, _ st
 	_, _ = w.Write(data)
 }
 
-func (s *Server) handleDeleteFile(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleDeleteFile(w http.ResponseWriter, r *http.Request, u store.User) {
 	id, err := pathID(r)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	f, err := s.store.FileSubject(r.Context(), id)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -112,5 +121,6 @@ func (s *Server) handleDeleteFile(w http.ResponseWriter, r *http.Request, _ stor
 		s.fail(w, r, err)
 		return
 	}
+	s.notify.Activity(u, telegram.CatFiles, "file_deleted", f.Name+" ("+f.ProjectName+")")
 	w.WriteHeader(http.StatusNoContent)
 }

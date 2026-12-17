@@ -11,6 +11,29 @@ export class ApiError extends Error {
   }
 }
 
+let seenVersion: string | null = null;
+export let updateReady = false;
+
+/** Remembers the first server build seen; a different one later means the app was updated. */
+function noteVersion(v: string | null) {
+  if (!v) return;
+  if (seenVersion === null) seenVersion = v;
+  else if (v !== seenVersion && !updateReady) {
+    updateReady = true;
+    window.dispatchEvent(new Event("bnb:update"));
+  }
+}
+
+/** Asks the server which build is live; used by a timer so an idle tab notices updates too. */
+export async function checkVersion() {
+  try {
+    const res = await fetch("/healthz", { cache: "no-store" });
+    noteVersion(res.headers.get("X-App-Version"));
+  } catch {
+    // offline: try again next time
+  }
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { "X-Requested-With": "bnb" };
   let payload: BodyInit | undefined;
@@ -21,6 +44,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     payload = JSON.stringify(body);
   }
   const res = await fetch(path, { method, headers, body: payload, credentials: "same-origin" });
+  noteVersion(res.headers.get("X-App-Version"));
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {

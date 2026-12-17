@@ -15,8 +15,13 @@ export interface User {
   is_developer: boolean;
   lang: "ro" | "ru" | "en";
   telegram_linked: boolean;
+  notify_categories: NotifyCategory[];
+  notify_own: boolean;
   created_at: string;
 }
+
+export const NOTIFY_CATEGORIES = ["tasks", "planning", "projects", "money", "clients", "files", "reminders"] as const;
+export type NotifyCategory = (typeof NOTIFY_CATEGORIES)[number];
 
 export interface Settings {
   day_capacity_minutes: number;

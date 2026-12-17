@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"html"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -151,7 +152,10 @@ func (n *Notifier) async(f func(ctx context.Context)) {
 	}()
 }
 
-func (n *Notifier) admins(ctx context.Context, exceptUser int64) []store.Recipient {
+// admins returns the admins who want this category of notice. actor is the
+// admin who caused it (0 for a client or the scheduler); they are left out
+// unless they asked to hear about their own actions.
+func (n *Notifier) admins(ctx context.Context, actor int64, category string) []store.Recipient {
 	rs, err := n.store.AdminRecipients(ctx)
 	if err != nil {
 		n.log.Error("load telegram recipients", "err", err)
@@ -159,7 +163,7 @@ func (n *Notifier) admins(ctx context.Context, exceptUser int64) []store.Recipie
 	}
 	out := rs[:0]
 	for _, r := range rs {
-		if r.UserID != exceptUser {
+		if wants(r, actor, category) {
 			out = append(out, r)
 		}
 	}
@@ -177,14 +181,16 @@ func (n *Notifier) client(ctx context.Context, projectID int64) []store.Recipien
 	return []store.Recipient{*r}
 }
 
+func wants(r store.Recipient, actor int64, category string) bool {
+	return slices.Contains(r.Categories, category) && (r.UserID != actor || r.NotifyOwn)
+}
+
 func esc(s string) string { return html.EscapeString(s) }
 
 // TaskCreated tells the other admins and, when allowed, the project's client.
-func (n *Notifier) TaskCreated(projectID int64, projectName, title string, byUser int64) {
+func (n *Notifier) TaskCreated(projectID int64, projectName, title string, by store.User) {
+	n.Activity(by, CatTasks, "task_created", projectName, title)
 	n.async(func(ctx context.Context) {
-		n.fanOut(ctx, n.admins(ctx, byUser), func(l string) string {
-			return fmt.Sprintf(text(l, "new_task"), esc(projectName), esc(title))
-		})
 		n.fanOut(ctx, n.client(ctx, projectID), func(l string) string {
 			return fmt.Sprintf(text(l, "new_task_client"), esc(projectName), esc(title))
 		})
@@ -194,7 +200,7 @@ func (n *Notifier) TaskCreated(projectID int64, projectName, title string, byUse
 // ProposalReceived tells admins that a client proposed a task.
 func (n *Notifier) ProposalReceived(projectName, clientName, title string) {
 	n.async(func(ctx context.Context) {
-		n.fanOut(ctx, n.admins(ctx, 0), func(l string) string {
+		n.fanOut(ctx, n.admins(ctx, 0, CatClients), func(l string) string {
 			return fmt.Sprintf(text(l, "proposal"), esc(clientName), esc(projectName), esc(title), n.publicURL+"/inbox")
 		})
 	})
@@ -204,7 +210,7 @@ func (n *Notifier) ProposalReceived(projectName, clientName, title string) {
 func (n *Notifier) QuestionReceived(projectID int64, projectName, clientName, body string) {
 	n.async(func(ctx context.Context) {
 		link := fmt.Sprintf("%s/projects/%d", n.publicURL, projectID)
-		n.fanOut(ctx, n.admins(ctx, 0), func(l string) string {
+		n.fanOut(ctx, n.admins(ctx, 0, CatClients), func(l string) string {
 			return fmt.Sprintf(text(l, "question"), esc(clientName), esc(projectName), esc(body), link)
 		})
 	})

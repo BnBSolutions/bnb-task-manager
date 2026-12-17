@@ -6,9 +6,10 @@ import (
 	"time"
 
 	"github.com/BnBSolutions/bnb-task-manager/backend/internal/store"
+	"github.com/BnBSolutions/bnb-task-manager/backend/internal/telegram"
 )
 
-func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request, u store.User) {
 	q := r.URL.Query()
 	f := store.TaskFilter{
 		ProjectID:  queryID(r, "project_id"),
@@ -44,7 +45,7 @@ type TaskDetail struct {
 	Files    []store.File    `json:"files"`
 }
 
-func (s *Server) handleGetTask(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleGetTask(w http.ResponseWriter, r *http.Request, u store.User) {
 	id, err := pathID(r)
 	if err != nil {
 		s.fail(w, r, err)
@@ -84,7 +85,7 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request, u stor
 		return
 	}
 	if t.Status != "proposed" && t.Status != "rejected" {
-		s.notify.TaskCreated(t.ProjectID, t.ProjectName, t.Title, u.ID)
+		s.notify.TaskCreated(t.ProjectID, t.ProjectName, t.Title, u)
 	}
 	writeJSON(w, http.StatusCreated, t)
 }
@@ -118,14 +119,11 @@ func (s *Server) handleUpdateTask(w http.ResponseWriter, r *http.Request, u stor
 		s.fail(w, r, err)
 		return
 	}
-	// An approved client proposal becomes a real task: tell everyone, like a new task.
-	if before.Status == "proposed" && t.Status != "proposed" && t.Status != "rejected" {
-		s.notify.TaskCreated(t.ProjectID, t.ProjectName, t.Title, u.ID)
-	}
+	s.taskChanged(u, before, t)
 	writeJSON(w, http.StatusOK, t)
 }
 
-func (s *Server) handleReorderTasks(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleReorderTasks(w http.ResponseWriter, r *http.Request, u store.User) {
 	var in struct {
 		IDs []int64 `json:"ids"`
 	}
@@ -144,8 +142,13 @@ func (s *Server) handleReorderTasks(w http.ResponseWriter, r *http.Request, _ st
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Server) handleDeleteTask(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleDeleteTask(w http.ResponseWriter, r *http.Request, u store.User) {
 	id, err := pathID(r)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	t, err := s.store.TaskByID(r.Context(), s.today(), id)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -154,6 +157,7 @@ func (s *Server) handleDeleteTask(w http.ResponseWriter, r *http.Request, _ stor
 		s.fail(w, r, err)
 		return
 	}
+	s.notify.Activity(u, telegram.CatTasks, "task_deleted", t.ProjectName, t.Title)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -197,6 +201,7 @@ func (s *Server) handleCreateTaskMessage(w http.ResponseWriter, r *http.Request,
 		s.fail(w, r, err)
 		return
 	}
+	s.notify.Activity(u, telegram.CatTasks, "task_comment", t.Title, t.ProjectName, body)
 	writeJSON(w, http.StatusCreated, m)
 }
 
@@ -228,10 +233,11 @@ func (s *Server) handleCreateProjectMessage(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	s.notify.AdminReplied(p.ID, p.Name, body)
+	s.notify.Activity(u, telegram.CatClients, "reply_client", p.Name, body)
 	writeJSON(w, http.StatusCreated, m)
 }
 
-func (s *Server) handleUpdateMessage(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleUpdateMessage(w http.ResponseWriter, r *http.Request, u store.User) {
 	id, err := pathID(r)
 	if err != nil {
 		s.fail(w, r, err)

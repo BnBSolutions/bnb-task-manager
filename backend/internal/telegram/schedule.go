@@ -57,7 +57,7 @@ func (n *Notifier) sendMorning(ctx context.Context, today string) {
 	for _, t := range tasks {
 		minutes += t.EstimateMinutes
 	}
-	n.fanOut(ctx, n.admins(ctx, 0), func(l string) string {
+	n.fanOut(ctx, n.admins(ctx, 0, CatReminders), func(l string) string {
 		var b strings.Builder
 		fmt.Fprintf(&b, text(l, "morning_head"), today, len(tasks), FormatMinutes(minutes))
 		b.WriteString("\n")
@@ -86,7 +86,7 @@ func (n *Notifier) sendLate(ctx context.Context, today string) {
 		n.log.Error("late tasks", "err", err)
 		return
 	}
-	admins := n.admins(ctx, 0)
+	admins := n.admins(ctx, 0, CatReminders)
 	for _, t := range late {
 		day := ""
 		if t.PlannedDate != nil {
@@ -109,7 +109,7 @@ func (n *Notifier) sendOverdue(ctx context.Context, today string) {
 		n.log.Error("overdue debts", "err", err)
 		return
 	}
-	admins := n.admins(ctx, 0)
+	admins := n.admins(ctx, 0, CatReminders)
 	for _, d := range debts {
 		due := ""
 		if d.PaymentDue != nil {

@@ -5,7 +5,7 @@ import { LANGS, useI18n, type Lang } from "../i18n";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useInvalidateWork, useSettings, useUsers } from "../lib/queries";
-import type { User } from "../lib/types";
+import { NOTIFY_CATEGORIES, type NotifyCategory, type User } from "../lib/types";
 
 export function SettingsPage() {
   const { t } = useI18n();
@@ -165,8 +165,42 @@ function Telegram({ user }: { user: User }) {
             )}
           </div>
           <ErrorText error={link.error} />
+          <NotifyPrefs user={user} />
         </>
       )}
+    </div>
+  );
+}
+
+function NotifyPrefs({ user }: { user: User }) {
+  const { t } = useI18n();
+  const { refresh } = useAuth();
+  const save = useMutation({
+    mutationFn: (patch: Partial<Pick<User, "notify_categories" | "notify_own">>) => api.patch("/api/auth/me", patch),
+    onSuccess: () => refresh(),
+  });
+  const cats = user.notify_categories ?? [];
+  const toggle = (c: NotifyCategory) =>
+    save.mutate({ notify_categories: cats.includes(c) ? cats.filter((x) => x !== c) : [...cats, c] });
+  return (
+    <div style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--line)" }}>
+      <div className="strong" style={{ marginBottom: 8 }}>
+        {t("notifyWhat")}
+      </div>
+      <div className="stack" style={{ gap: 6 }}>
+        {NOTIFY_CATEGORIES.map((c) => (
+          <label key={c} className="check">
+            <input type="checkbox" checked={cats.includes(c)} onChange={() => toggle(c)} disabled={save.isPending} />
+            <span className="strong">{t(`notify_${c}`)}</span>
+            <span className="muted small">— {t(`notifyHint_${c}`)}</span>
+          </label>
+        ))}
+        <label className="check" style={{ marginTop: 6 }}>
+          <input type="checkbox" checked={user.notify_own} onChange={(e) => save.mutate({ notify_own: e.target.checked })} disabled={save.isPending} />
+          <span className="strong">{t("notifyOwn")}</span>
+        </label>
+      </div>
+      <ErrorText error={save.error} />
     </div>
   );
 }

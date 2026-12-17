@@ -3,10 +3,12 @@ package api
 import (
 	"net/http"
 	"net/mail"
+	"slices"
 	"strings"
 
 	"github.com/BnBSolutions/bnb-task-manager/backend/internal/auth"
 	"github.com/BnBSolutions/bnb-task-manager/backend/internal/store"
+	"github.com/BnBSolutions/bnb-task-manager/backend/internal/telegram"
 )
 
 var langs = map[string]bool{"ro": true, "ru": true, "en": true}
@@ -28,10 +30,27 @@ func validateUserPatch(p store.UserPatch) error {
 	if p.Lang.Set && (p.Lang.Value == nil || !langs[*p.Lang.Value]) {
 		return invalid("bad_lang", "language must be ro, ru or en")
 	}
+	if p.NotifyCategories.Set {
+		if p.NotifyCategories.Value == nil {
+			return invalid("bad_notify_categories", "notify_categories must be a list")
+		}
+		seen := map[string]bool{}
+		out := []string{}
+		for _, c := range *p.NotifyCategories.Value {
+			if !slices.Contains(telegram.Categories, c) {
+				return invalid("bad_notify_categories", "unknown category "+c)
+			}
+			if !seen[c] {
+				seen[c] = true
+				out = append(out, c)
+			}
+		}
+		*p.NotifyCategories.Value = out
+	}
 	return nil
 }
 
-func (s *Server) handleListUsers(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleListUsers(w http.ResponseWriter, r *http.Request, u store.User) {
 	users, err := s.store.ListUsers(r.Context())
 	if err != nil {
 		s.fail(w, r, err)

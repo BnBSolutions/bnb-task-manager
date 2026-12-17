@@ -50,11 +50,15 @@ type Recipient struct {
 	ChatID int64
 	Lang   string
 	UserID int64 // 0 for clients
+
+	Categories []string // admins only: kinds of activity they want
+	NotifyOwn  bool     // admins only: also their own actions
 }
 
 // AdminRecipients returns every admin with a linked chat.
 func (s *Store) AdminRecipients(ctx context.Context) ([]Recipient, error) {
-	rows, err := s.pool.Query(ctx, `SELECT telegram_chat_id, lang, id FROM users WHERE telegram_chat_id IS NOT NULL`)
+	rows, err := s.pool.Query(ctx, `SELECT telegram_chat_id, lang, id, notify_categories, notify_own
+		FROM users WHERE telegram_chat_id IS NOT NULL`)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +66,7 @@ func (s *Store) AdminRecipients(ctx context.Context) ([]Recipient, error) {
 	var out []Recipient
 	for rows.Next() {
 		var r Recipient
-		if err := rows.Scan(&r.ChatID, &r.Lang, &r.UserID); err != nil {
+		if err := rows.Scan(&r.ChatID, &r.Lang, &r.UserID, &r.Categories, &r.NotifyOwn); err != nil {
 			return nil, err
 		}
 		out = append(out, r)

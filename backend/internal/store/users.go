@@ -9,22 +9,24 @@ import (
 
 // User is an administrator of the system. Any admin may also be a developer.
 type User struct {
-	ID             int64     `json:"id"`
-	Name           string    `json:"name"`
-	Email          string    `json:"email"`
-	IsDeveloper    bool      `json:"is_developer"`
-	Lang           string    `json:"lang"`
-	TelegramLinked bool      `json:"telegram_linked"`
-	TelegramChatID *int64    `json:"-"`
-	PasswordHash   string    `json:"-"`
-	CreatedAt      time.Time `json:"created_at"`
+	ID               int64     `json:"id"`
+	Name             string    `json:"name"`
+	Email            string    `json:"email"`
+	IsDeveloper      bool      `json:"is_developer"`
+	Lang             string    `json:"lang"`
+	TelegramLinked   bool      `json:"telegram_linked"`
+	NotifyCategories []string  `json:"notify_categories"`
+	NotifyOwn        bool      `json:"notify_own"`
+	TelegramChatID   *int64    `json:"-"`
+	PasswordHash     string    `json:"-"`
+	CreatedAt        time.Time `json:"created_at"`
 }
 
-const userCols = `id, name, email, is_developer, lang, telegram_chat_id, password_hash, created_at`
+const userCols = `id, name, email, is_developer, lang, telegram_chat_id, password_hash, created_at, notify_categories, notify_own`
 
 func scanUser(row pgx.Row) (User, error) {
 	var u User
-	err := row.Scan(&u.ID, &u.Name, &u.Email, &u.IsDeveloper, &u.Lang, &u.TelegramChatID, &u.PasswordHash, &u.CreatedAt)
+	err := row.Scan(&u.ID, &u.Name, &u.Email, &u.IsDeveloper, &u.Lang, &u.TelegramChatID, &u.PasswordHash, &u.CreatedAt, &u.NotifyCategories, &u.NotifyOwn)
 	u.TelegramLinked = u.TelegramChatID != nil
 	return u, mapErr(err)
 }
@@ -84,11 +86,13 @@ func (s *Store) ListUsers(ctx context.Context) ([]User, error) {
 
 // UserPatch lists the user fields that may change.
 type UserPatch struct {
-	Name         Opt[string] `json:"name"`
-	Email        Opt[string] `json:"email"`
-	IsDeveloper  Opt[bool]   `json:"is_developer"`
-	Lang         Opt[string] `json:"lang"`
-	PasswordHash string      `json:"-"`
+	Name             Opt[string]   `json:"name"`
+	Email            Opt[string]   `json:"email"`
+	IsDeveloper      Opt[bool]     `json:"is_developer"`
+	Lang             Opt[string]   `json:"lang"`
+	NotifyCategories Opt[[]string] `json:"notify_categories"`
+	NotifyOwn        Opt[bool]     `json:"notify_own"`
+	PasswordHash     string        `json:"-"`
 }
 
 // UpdateUser applies a patch.
@@ -98,6 +102,8 @@ func (s *Store) UpdateUser(ctx context.Context, id int64, p UserPatch) error {
 	addReq(&u, "email", p.Email)
 	addReq(&u, "is_developer", p.IsDeveloper)
 	addReq(&u, "lang", p.Lang)
+	addReq(&u, "notify_categories", p.NotifyCategories)
+	addReq(&u, "notify_own", p.NotifyOwn)
 	if p.PasswordHash != "" {
 		u.add("password_hash", p.PasswordHash)
 	}

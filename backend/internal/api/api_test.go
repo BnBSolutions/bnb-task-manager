@@ -264,6 +264,18 @@ func TestFullFlow(t *testing.T) {
 		t.Fatalf("client kept partner type: %+v", owner)
 	}
 
+	// Notification preferences.
+	var me store.User
+	c.do("GET", "/api/auth/me", nil, 200, &me)
+	if !me.NotifyOwn || len(me.NotifyCategories) != len(telegram.Categories) {
+		t.Fatalf("notify defaults: %+v", me)
+	}
+	c.do("PATCH", "/api/auth/me", map[string]any{"notify_categories": []string{"money", "tasks", "money"}, "notify_own": false}, 200, &me)
+	if strings.Join(me.NotifyCategories, ",") != "money,tasks" || me.NotifyOwn {
+		t.Fatalf("notify prefs: %+v", me)
+	}
+	c.do("PATCH", "/api/auth/me", map[string]any{"notify_categories": []string{"gossip"}}, 400, nil)
+
 	// File upload and download.
 	var buf bytes.Buffer
 	mw := multipart.NewWriter(&buf)

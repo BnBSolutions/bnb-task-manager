@@ -30,7 +30,7 @@ type Planning struct {
 	Late            []store.Task    `json:"late"`
 }
 
-func (s *Server) handlePlanning(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handlePlanning(w http.ResponseWriter, r *http.Request, u store.User) {
 	from, to, err := parseRange(r, 62)
 	if err != nil {
 		s.fail(w, r, err)
@@ -65,7 +65,7 @@ type Dashboard struct {
 	Debts           []store.Debt    `json:"debts"`
 }
 
-func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request, u store.User) {
 	ctx, today := r.Context(), s.today()
 	d := Dashboard{Today: today, CapacityMinutes: s.cfg.DayCapacityMinutes}
 	var err error
@@ -97,7 +97,7 @@ type Inbox struct {
 	Questions []store.Message `json:"questions"`
 }
 
-func (s *Server) handleInbox(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleInbox(w http.ResponseWriter, r *http.Request, u store.User) {
 	var in Inbox
 	var err error
 	if in.Proposals, err = s.store.ListTasks(r.Context(), s.today(), store.TaskFilter{Statuses: []string{"proposed"}}); err == nil {
@@ -110,7 +110,7 @@ func (s *Server) handleInbox(w http.ResponseWriter, r *http.Request, _ store.Use
 	writeJSON(w, http.StatusOK, in)
 }
 
-func (s *Server) handleReport(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleReport(w http.ResponseWriter, r *http.Request, u store.User) {
 	from, to, err := parseRange(r, 366)
 	if err != nil {
 		s.fail(w, r, err)
@@ -147,7 +147,7 @@ func (s *Server) handleTelegramUnlinkMe(w http.ResponseWriter, r *http.Request, 
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Server) handleTelegramLinkClient(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleTelegramLinkClient(w http.ResponseWriter, r *http.Request, u store.User) {
 	id, err := pathID(r)
 	if err != nil {
 		s.fail(w, r, err)

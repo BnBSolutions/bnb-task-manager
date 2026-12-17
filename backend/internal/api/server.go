@@ -3,6 +3,8 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -30,11 +32,20 @@ type Server struct {
 	login   *auth.Limiter
 	portal  *auth.Limiter
 	nowFunc func() time.Time
+	version string // changes with every frontend build
 }
 
 // New creates a Server. static holds the built frontend and may be nil.
 func New(cfg config.Config, st *store.Store, n *telegram.Notifier, log *slog.Logger, static fs.FS) *Server {
+	version := "dev"
+	if static != nil {
+		if index, err := fs.ReadFile(static, "index.html"); err == nil {
+			sum := sha256.Sum256(index)
+			version = hex.EncodeToString(sum[:6])
+		}
+	}
 	return &Server{
+		version: version,
 		cfg:     cfg,
 		store:   st,
 		notify:  n,
@@ -53,7 +64,7 @@ func (s *Server) today() string { return s.nowFunc().In(s.cfg.Location).Format(t
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	s.routes(mux)
-	return s.recoverer(s.logRequests(securityHeaders(mux)))
+	return s.recoverer(s.logRequests(securityHeaders(s.versionHeader(mux))))
 }
 
 func (s *Server) routes(mux *http.ServeMux) {
@@ -135,6 +146,15 @@ func (s *Server) routes(mux *http.ServeMux) {
 		writeError(w, http.StatusNotFound, "not_found", "unknown endpoint")
 	})
 	mux.Handle("/", s.spa())
+}
+
+// versionHeader tells the browser which frontend build is live, so an open
+// tab can notice an update and offer to reload.
+func (s *Server) versionHeader(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-App-Version", s.version)
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {

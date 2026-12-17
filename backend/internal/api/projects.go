@@ -7,11 +7,12 @@ import (
 
 	"github.com/BnBSolutions/bnb-task-manager/backend/internal/auth"
 	"github.com/BnBSolutions/bnb-task-manager/backend/internal/store"
+	"github.com/BnBSolutions/bnb-task-manager/backend/internal/telegram"
 )
 
 // ---- clients ----
 
-func (s *Server) handleListClients(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleListClients(w http.ResponseWriter, r *http.Request, u store.User) {
 	out, err := s.store.ListClients(r.Context())
 	if err != nil {
 		s.fail(w, r, err)
@@ -20,7 +21,7 @@ func (s *Server) handleListClients(w http.ResponseWriter, r *http.Request, _ sto
 	writeJSON(w, http.StatusOK, out)
 }
 
-func (s *Server) handleGetClient(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleGetClient(w http.ResponseWriter, r *http.Request, u store.User) {
 	id, err := pathID(r)
 	if err != nil {
 		s.fail(w, r, err)
@@ -34,7 +35,7 @@ func (s *Server) handleGetClient(w http.ResponseWriter, r *http.Request, _ store
 	writeJSON(w, http.StatusOK, c)
 }
 
-func (s *Server) handleCreateClient(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleCreateClient(w http.ResponseWriter, r *http.Request, u store.User) {
 	var in store.ClientInput
 	if err := decode(r, &in); err != nil {
 		s.fail(w, r, err)
@@ -49,10 +50,11 @@ func (s *Server) handleCreateClient(w http.ResponseWriter, r *http.Request, _ st
 		s.fail(w, r, err)
 		return
 	}
+	s.notify.Activity(u, telegram.CatClients, "client_created", telegram.Word(c.Kind), c.Name)
 	writeJSON(w, http.StatusCreated, c)
 }
 
-func (s *Server) handleUpdateClient(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleUpdateClient(w http.ResponseWriter, r *http.Request, u store.User) {
 	id, err := pathID(r)
 	if err != nil {
 		s.fail(w, r, err)
@@ -71,11 +73,19 @@ func (s *Server) handleUpdateClient(w http.ResponseWriter, r *http.Request, _ st
 		s.fail(w, r, err)
 		return
 	}
+	if c, err := s.store.ClientByID(r.Context(), id); err == nil {
+		s.notify.Activity(u, telegram.CatClients, "client_edited", c.Name)
+	}
 	s.handleGetClient(w, r, store.User{})
 }
 
-func (s *Server) handleDeleteClient(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleDeleteClient(w http.ResponseWriter, r *http.Request, u store.User) {
 	id, err := pathID(r)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	c, err := s.store.ClientByID(r.Context(), id)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -84,12 +94,13 @@ func (s *Server) handleDeleteClient(w http.ResponseWriter, r *http.Request, _ st
 		s.fail(w, r, err)
 		return
 	}
+	s.notify.Activity(u, telegram.CatClients, "client_deleted", c.Name)
 	w.WriteHeader(http.StatusNoContent)
 }
 
 // ---- projects ----
 
-func (s *Server) handleListProjects(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleListProjects(w http.ResponseWriter, r *http.Request, u store.User) {
 	out, err := s.store.ListProjects(r.Context(), s.today(), r.URL.Query().Get("status"))
 	if err != nil {
 		s.fail(w, r, err)
@@ -111,7 +122,7 @@ type ProjectDetail struct {
 	Messages []store.Message       `json:"messages"`
 }
 
-func (s *Server) handleGetProject(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleGetProject(w http.ResponseWriter, r *http.Request, u store.User) {
 	id, err := pathID(r)
 	if err != nil {
 		s.fail(w, r, err)
@@ -148,7 +159,7 @@ func (s *Server) handleGetProject(w http.ResponseWriter, r *http.Request, _ stor
 	writeJSON(w, http.StatusOK, d)
 }
 
-func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request, u store.User) {
 	var in store.ProjectInput
 	if err := decode(r, &in); err != nil {
 		s.fail(w, r, err)
@@ -168,10 +179,11 @@ func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request, _ s
 		s.fail(w, r, err)
 		return
 	}
+	s.notify.Activity(u, telegram.CatProjects, "project_created", p.Name)
 	writeJSON(w, http.StatusCreated, p)
 }
 
-func (s *Server) handleUpdateProject(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleUpdateProject(w http.ResponseWriter, r *http.Request, u store.User) {
 	id, err := pathID(r)
 	if err != nil {
 		s.fail(w, r, err)
@@ -202,12 +214,27 @@ func (s *Server) handleUpdateProject(w http.ResponseWriter, r *http.Request, _ s
 	}
 	if p.Stage != before.Stage {
 		s.notify.StageChanged(p.ID, p.Name, p.Stage)
+		s.notify.Activity(u, telegram.CatProjects, "project_stage", p.Name, telegram.Stage(p.Stage))
+	}
+	if p.Status != before.Status {
+		s.notify.Activity(u, telegram.CatProjects, "project_status", p.Name, telegram.Word(p.Status))
+	}
+	if in.ClientID.Set || in.Name.Set || in.Kinds.Set || in.OwnProduct.Set || in.Country.Set || in.Description.Set ||
+		in.Deadline.Set || in.PriceCents.Set || in.Currency.Set || in.PaymentDue.Set {
+		if projectChanged(before, p) {
+			s.notify.Activity(u, telegram.CatProjects, "project_edited", p.Name)
+		}
 	}
 	writeJSON(w, http.StatusOK, p)
 }
 
-func (s *Server) handleDeleteProject(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleDeleteProject(w http.ResponseWriter, r *http.Request, u store.User) {
 	id, err := pathID(r)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	pn, err := s.store.ProjectName(r.Context(), id)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -216,12 +243,13 @@ func (s *Server) handleDeleteProject(w http.ResponseWriter, r *http.Request, _ s
 		s.fail(w, r, err)
 		return
 	}
+	s.notify.Activity(u, telegram.CatProjects, "project_deleted", pn.ProjectName)
 	w.WriteHeader(http.StatusNoContent)
 }
 
 // ---- payments ----
 
-func (s *Server) handleCreatePayment(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleCreatePayment(w http.ResponseWriter, r *http.Request, u store.User) {
 	id, err := pathID(r)
 	if err != nil {
 		s.fail(w, r, err)
@@ -262,11 +290,19 @@ func (s *Server) handleCreatePayment(w http.ResponseWriter, r *http.Request, _ s
 		s.fail(w, r, err)
 		return
 	}
+	if pn, err := s.store.ProjectName(r.Context(), id); err == nil {
+		s.notify.Activity(u, telegram.CatMoney, "payment_added", pn.ProjectName, money(p.AmountCents, pn.Currency), telegram.Date(p.PaidOn))
+	}
 	writeJSON(w, http.StatusCreated, p)
 }
 
-func (s *Server) handleDeletePayment(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleDeletePayment(w http.ResponseWriter, r *http.Request, u store.User) {
 	id, err := pathID(r)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	pay, err := s.store.PaymentSubject(r.Context(), id)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -275,12 +311,13 @@ func (s *Server) handleDeletePayment(w http.ResponseWriter, r *http.Request, _ s
 		s.fail(w, r, err)
 		return
 	}
+	s.notify.Activity(u, telegram.CatMoney, "payment_deleted", pay.ProjectName, money(pay.AmountCents, pay.Currency))
 	w.WriteHeader(http.StatusNoContent)
 }
 
 // ---- share links ----
 
-func (s *Server) handleCreateShare(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleCreateShare(w http.ResponseWriter, r *http.Request, u store.User) {
 	id, err := pathID(r)
 	if err != nil {
 		s.fail(w, r, err)
@@ -318,11 +355,19 @@ func (s *Server) handleCreateShare(w http.ResponseWriter, r *http.Request, _ sto
 		s.fail(w, r, err)
 		return
 	}
+	if pn, err := s.store.ProjectName(r.Context(), id); err == nil {
+		s.notify.Activity(u, telegram.CatProjects, "share_created", pn.ProjectName)
+	}
 	writeJSON(w, http.StatusCreated, links)
 }
 
-func (s *Server) handleRevokeShare(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) handleRevokeShare(w http.ResponseWriter, r *http.Request, u store.User) {
 	id, err := pathID(r)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	sh, err := s.store.ShareSubject(r.Context(), id)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -331,5 +376,6 @@ func (s *Server) handleRevokeShare(w http.ResponseWriter, r *http.Request, _ sto
 		s.fail(w, r, err)
 		return
 	}
+	s.notify.Activity(u, telegram.CatProjects, "share_revoked", sh.ProjectName)
 	w.WriteHeader(http.StatusNoContent)
 }
