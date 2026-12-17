@@ -103,21 +103,21 @@ var words = map[string]map[string]string{
 		"active": "Activ", "paused": "Pe pauză",
 		"client": "Client", "partner": "Partener",
 		"contract": "Contract", "tz": "TZ", "attachment": "Fișier",
-		"receive": "primim", "owe": "îi dăm", "nobody": "nimeni",
+		"receive": "primim", "owe": "îi dăm", "nobody": "nimeni", "per_month": "pe lună", "no_project": "înțelegere generală",
 	},
 	"ru": {
 		"todo": "К выполнению", "in_progress": "В работе", "done": "Готово", "proposed": "Предложено", "rejected": "Отклонено",
 		"active": "Активный", "paused": "На паузе",
 		"client": "Клиент", "partner": "Партнёр",
 		"contract": "Договор", "tz": "ТЗ", "attachment": "Файл",
-		"receive": "получаем", "owe": "платим ему", "nobody": "никто",
+		"receive": "получаем", "owe": "платим ему", "nobody": "никто", "per_month": "в месяц", "no_project": "общая договорённость",
 	},
 	"en": {
 		"todo": "To do", "in_progress": "In progress", "done": "Done", "proposed": "Proposed", "rejected": "Rejected",
 		"active": "Active", "paused": "Paused",
 		"client": "Client", "partner": "Partner",
 		"contract": "Contract", "tz": "Spec", "attachment": "File",
-		"receive": "we receive", "owe": "we pay", "nobody": "nobody",
+		"receive": "we receive", "owe": "we pay", "nobody": "nobody", "per_month": "per month", "no_project": "general deal",
 	},
 }
 

@@ -12,6 +12,7 @@ import (
 var (
 	partnerTypes = []string{"product", "referral"}
 	dealModes    = []string{"receive", "owe", "percent"}
+	recurrences  = []string{"once", "monthly"}
 )
 
 // validateClient checks the client fields; id is 0 when creating.
@@ -41,12 +42,28 @@ func (s *Server) validateClient(ctx context.Context, in store.ClientInput, id in
 	return nil
 }
 
-func validateDeal(in store.DealInput, creating bool) error {
-	if creating && (!in.PartnerID.Set || in.PartnerID.Value == nil || !in.Mode.Set) {
+// validateDeal checks a deal; current is the stored deal when editing.
+func validateDeal(in *store.DealInput, current *store.Deal) error {
+	if current == nil && (!in.PartnerID.Set || in.PartnerID.Value == nil || !in.Mode.Set) {
 		return invalid("deal_incomplete", "partner and mode are required")
 	}
-	if err := checkEnum("mode", in.Mode, dealModes); err != nil {
+	if err := firstErr(checkEnum("mode", in.Mode, dealModes), checkEnum("recurrence", in.Recurrence, recurrences)); err != nil {
 		return err
+	}
+	for _, m := range []*store.Opt[string]{&in.StartMonth, &in.EndMonth} {
+		if m.Set && m.Value != nil {
+			v, ok := store.MonthStart(*m.Value)
+			if !ok {
+				return invalid("bad_month", "months are YYYY-MM")
+			}
+			m.Value = &v
+		}
+	}
+	if in.Currency.Set && in.Currency.Value != nil {
+		*in.Currency.Value = strings.ToUpper(strings.TrimSpace(*in.Currency.Value))
+		if !currencyRe.MatchString(*in.Currency.Value) {
+			return invalid("bad_currency", "currency must be a 3-letter code")
+		}
 	}
 	if in.AmountCents.Set && (in.AmountCents.Value == nil || *in.AmountCents.Value < 0) {
 		return invalid("bad_amount", "amount cannot be negative")
@@ -54,14 +71,53 @@ func validateDeal(in store.DealInput, creating bool) error {
 	if in.Percent.Set && (in.Percent.Value == nil || *in.Percent.Value < 0 || *in.Percent.Value > 100) {
 		return invalid("bad_percent", "percent must be between 0 and 100")
 	}
+
+	// The deal as it will be, to check the fields together.
+	var d store.Deal
+	if current != nil {
+		d = *current
+	} else {
+		d.Recurrence = "once"
+		if in.ProjectID.Value != nil {
+			d.ProjectID = in.ProjectID.Value
+		}
+	}
 	if in.Mode.Set {
-		mode := *in.Mode.Value
-		if mode == "percent" && (in.Percent.Value == nil || *in.Percent.Value <= 0) {
+		d.Mode = *in.Mode.Value
+	}
+	if in.Recurrence.Set {
+		d.Recurrence = *in.Recurrence.Value
+	}
+	if in.StartMonth.Set {
+		d.StartMonth = in.StartMonth.Value
+	}
+	if in.EndMonth.Set {
+		d.EndMonth = in.EndMonth.Value
+	}
+	if in.Mode.Set {
+		if d.Mode == "percent" && (in.Percent.Value == nil || *in.Percent.Value <= 0) {
 			return invalid("bad_percent", "percent is required")
 		}
-		if mode != "percent" && (in.AmountCents.Value == nil || *in.AmountCents.Value <= 0) {
+		if d.Mode != "percent" && (in.AmountCents.Value == nil || *in.AmountCents.Value <= 0) {
 			return invalid("bad_amount", "amount is required")
 		}
+	}
+	if d.Mode == "percent" && d.ProjectID == nil {
+		return invalid("percent_needs_project", "a percentage needs a project")
+	}
+	if d.Recurrence == "monthly" {
+		if d.Mode == "percent" {
+			return invalid("bad_recurrence", "a percentage cannot be monthly")
+		}
+		if d.StartMonth == nil {
+			return invalid("start_month_required", "a monthly deal needs its first month")
+		}
+		if d.EndMonth != nil && *d.EndMonth < *d.StartMonth {
+			return invalid("bad_month", "the last month is before the first")
+		}
+	}
+	if current == nil && d.ProjectID == nil && in.Currency.Value == nil {
+		return invalid("bad_currency", "a deal without a project needs a currency")
 	}
 	return nil
 }
@@ -80,18 +136,26 @@ func (s *Server) handleListClientDeals(w http.ResponseWriter, r *http.Request, u
 	writeJSON(w, http.StatusOK, out)
 }
 
+// handleCreateDeal adds a deal on a project (POST /api/projects/{id}/deals)
+// or on its own, with an optional project_id (POST /api/deals).
 func (s *Server) handleCreateDeal(w http.ResponseWriter, r *http.Request, u store.User) {
-	projectID, err := pathID(r)
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
 	var in store.DealInput
 	if err := decode(r, &in); err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	if err := validateDeal(in, true); err != nil {
+	if r.PathValue("id") != "" {
+		projectID, err := pathID(r)
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		in.ProjectID = store.Of(projectID)
+	}
+	if in.ProjectID.Value != nil {
+		in.Currency = store.Opt[string]{} // the project's currency applies
+	}
+	if err := validateDeal(&in, nil); err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -103,7 +167,7 @@ func (s *Server) handleCreateDeal(w http.ResponseWriter, r *http.Request, u stor
 	if in.Note.Value != nil {
 		*in.Note.Value = strings.TrimSpace(*in.Note.Value)
 	}
-	id, err := s.store.CreateDeal(r.Context(), projectID, in)
+	id, err := s.store.CreateDeal(r.Context(), in)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -113,7 +177,7 @@ func (s *Server) handleCreateDeal(w http.ResponseWriter, r *http.Request, u stor
 		s.fail(w, r, err)
 		return
 	}
-	s.notify.Activity(u, telegram.CatMoney, "deal_added", d.ProjectName, d.PartnerName, dealTerms(d))
+	s.notify.Activity(u, telegram.CatMoney, "deal_added", dealProject(d), d.PartnerName, dealTerms(d))
 	writeJSON(w, http.StatusCreated, d)
 }
 
@@ -128,8 +192,15 @@ func (s *Server) handleUpdateDeal(w http.ResponseWriter, r *http.Request, u stor
 		s.fail(w, r, err)
 		return
 	}
-	in.PartnerID = store.Opt[int64]{} // a deal stays with its partner
-	if err := validateDeal(in, false); err != nil {
+	in.PartnerID = store.Opt[int64]{} // a deal stays with its partner and project
+	in.ProjectID = store.Opt[int64]{}
+	in.Currency = store.Opt[string]{}
+	current, err := s.store.DealByID(r.Context(), id)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if err := validateDeal(&in, &current); err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -142,7 +213,7 @@ func (s *Server) handleUpdateDeal(w http.ResponseWriter, r *http.Request, u stor
 		s.fail(w, r, err)
 		return
 	}
-	s.notify.Activity(u, telegram.CatMoney, "deal_edited", d.PartnerName, d.ProjectName, dealTerms(d))
+	s.notify.Activity(u, telegram.CatMoney, "deal_edited", d.PartnerName, dealProject(d), dealTerms(d))
 	writeJSON(w, http.StatusOK, d)
 }
 
@@ -161,7 +232,7 @@ func (s *Server) handleDeleteDeal(w http.ResponseWriter, r *http.Request, u stor
 		s.fail(w, r, err)
 		return
 	}
-	s.notify.Activity(u, telegram.CatMoney, "deal_deleted", d.PartnerName, d.ProjectName)
+	s.notify.Activity(u, telegram.CatMoney, "deal_deleted", d.PartnerName, dealProject(d))
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -172,9 +243,10 @@ func (s *Server) handleCreateDealPayment(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	var in struct {
-		AmountCents int64  `json:"amount_cents"`
-		PaidOn      string `json:"paid_on"`
-		Note        string `json:"note"`
+		AmountCents int64   `json:"amount_cents"`
+		PaidOn      string  `json:"paid_on"`
+		Period      *string `json:"period"` // the month it pays, on a monthly deal
+		Note        string  `json:"note"`
 	}
 	if err := decode(r, &in); err != nil {
 		s.fail(w, r, err)
@@ -196,8 +268,16 @@ func (s *Server) handleCreateDealPayment(w http.ResponseWriter, r *http.Request,
 		s.fail(w, r, err)
 		return
 	}
+	if in.Period != nil {
+		m, ok := store.MonthStart(*in.Period)
+		if !ok || d.Recurrence != "monthly" {
+			s.fail(w, r, invalid("bad_period", "period is a month of a monthly deal"))
+			return
+		}
+		in.Period = &m
+	}
 	p, err := s.store.CreateDealPayment(r.Context(), store.DealPayment{
-		DealID: id, AmountCents: in.AmountCents, PaidOn: in.PaidOn, Note: strings.TrimSpace(in.Note),
+		DealID: id, AmountCents: in.AmountCents, PaidOn: in.PaidOn, Period: in.Period, Note: strings.TrimSpace(in.Note),
 	})
 	if err != nil {
 		s.fail(w, r, err)
@@ -207,7 +287,7 @@ func (s *Server) handleCreateDealPayment(w http.ResponseWriter, r *http.Request,
 	if d.Mode == "receive" {
 		key = "deal_received"
 	}
-	s.notify.Activity(u, telegram.CatMoney, key, d.PartnerName, d.ProjectName, money(p.AmountCents, d.Currency))
+	s.notify.Activity(u, telegram.CatMoney, key, d.PartnerName, dealProject(d), money(p.AmountCents, d.Currency))
 	writeJSON(w, http.StatusCreated, p)
 }
 
@@ -226,6 +306,10 @@ func (s *Server) handleDeleteDealPayment(w http.ResponseWriter, r *http.Request,
 		s.fail(w, r, err)
 		return
 	}
-	s.notify.Activity(u, telegram.CatMoney, "deal_pay_deleted", x.Name, x.ProjectName, money(x.AmountCents, x.Currency))
+	var project any = x.ProjectName
+	if x.ProjectID == 0 {
+		project = telegram.Word("no_project")
+	}
+	s.notify.Activity(u, telegram.CatMoney, "deal_pay_deleted", x.Name, project, money(x.AmountCents, x.Currency))
 	w.WriteHeader(http.StatusNoContent)
 }

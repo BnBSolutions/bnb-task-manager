@@ -40,9 +40,10 @@ func (s *Store) FileSubject(ctx context.Context, id int64) (Subject, error) {
 // DealPaymentSubject describes a partner settlement.
 func (s *Store) DealPaymentSubject(ctx context.Context, id int64) (Subject, error) {
 	var x Subject
-	err := s.pool.QueryRow(ctx, `SELECT p.id, p.name, c.name, d.mode, pp.amount_cents, p.currency
+	err := s.pool.QueryRow(ctx, `SELECT COALESCE(p.id, 0), COALESCE(p.name, ''), c.name, d.mode, pp.amount_cents,
+		COALESCE(p.currency, d.currency, 'EUR')
 		FROM partner_payments pp JOIN project_partners d ON d.id = pp.deal_id
-		JOIN projects p ON p.id = d.project_id JOIN clients c ON c.id = d.partner_id WHERE pp.id = $1`, id).
+		LEFT JOIN projects p ON p.id = d.project_id JOIN clients c ON c.id = d.partner_id WHERE pp.id = $1`, id).
 		Scan(&x.ProjectID, &x.ProjectName, &x.Name, &x.Kind, &x.AmountCents, &x.Currency)
 	return x, mapErr(err)
 }

@@ -366,6 +366,18 @@ export const ro = {
   passwordsDiffer: "Parolele nu coincid.",
   createAccount: "Creează contul",
   oldLinkGone: "Linkurile fără parolă nu mai funcționează. Intră în contul tău cu e-mailul și parola, sau cere o invitație de la echipă.",
+  monthly: "Lunar",
+  once: "O singură dată",
+  repeat: "Se repetă",
+  firstMonth: "Din luna",
+  lastMonth: "Până în luna (opțional)",
+  generalDeal: "Fără proiect",
+  projectOptional: "Proiect (opțional)",
+  partnerDeals: "Înțelegeri și sume lunare",
+  addPartnerDeal: "Adaugă o înțelegere",
+  partnerDealHint: "De exemplu: primim 100 USD în fiecare lună. Bifezi lunile achitate mai jos.",
+  noPartnerDeals: "Nicio înțelegere cu acest partener.",
+  monthsSoFar: "{n} luni",
 };
 
 export type Dict = typeof ro;

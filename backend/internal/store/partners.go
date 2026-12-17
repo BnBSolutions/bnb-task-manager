@@ -8,14 +8,16 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Deal is what one partner and one project owe each other.
+// Deal is what a partner and we owe each other, on a project or on its own.
 //
 // Mode "receive": the partner pays us AmountCents. Mode "owe": we pay the
 // partner AmountCents. Mode "percent": the partner holds Percent of the
 // project, so we owe them that share of everything the project has been paid.
+// A "monthly" deal repeats its amount every month from StartMonth (until
+// EndMonth, if set), and Months says which months are settled.
 type Deal struct {
 	ID             int64         `json:"id"`
-	ProjectID      int64         `json:"project_id"`
+	ProjectID      *int64        `json:"project_id"` // nil: a deal with the partner alone
 	ProjectName    string        `json:"project_name"`
 	OwnProduct     bool          `json:"own_product"`
 	Currency       string        `json:"currency"`
@@ -23,15 +25,27 @@ type Deal struct {
 	PartnerName    string        `json:"partner_name"`
 	PartnerType    *string       `json:"partner_type"`
 	Mode           string        `json:"mode"`
-	AmountCents    int64         `json:"amount_cents"`
+	Recurrence     string        `json:"recurrence"` // once | monthly
+	AmountCents    int64         `json:"amount_cents"` // per month for a monthly deal
 	Percent        float64       `json:"percent"`
+	StartMonth     *string       `json:"start_month"` // first day of the first month
+	EndMonth       *string       `json:"end_month"`
 	Note           string        `json:"note"`
 	ProjectPaid    int64         `json:"project_paid_cents"` // what the project earned, the base of a percentage
-	DueCents       int64         `json:"due_cents"`          // the amount, or the percentage of ProjectPaid
+	DueCents       int64         `json:"due_cents"`          // the amount, the months so far, or the percentage of ProjectPaid
 	PaidCents      int64         `json:"paid_cents"`         // settled so far
 	RemainingCents int64         `json:"remaining_cents"`
+	Months         []DealMonth   `json:"months"` // monthly deals: newest first, the next month included
 	Payments       []DealPayment `json:"payments"`
 	CreatedAt      time.Time     `json:"created_at"`
+}
+
+// DealMonth is one month of a monthly deal.
+type DealMonth struct {
+	Period    string `json:"period"` // first day of the month
+	Paid      bool   `json:"paid"`
+	Upcoming  bool   `json:"upcoming"` // the month has not started yet
+	PaymentID *int64 `json:"payment_id"` // the payment that names this month
 }
 
 // DealPayment is money settled on a deal: received for "receive", paid out otherwise.
@@ -40,6 +54,7 @@ type DealPayment struct {
 	DealID      int64     `json:"deal_id"`
 	AmountCents int64     `json:"amount_cents"`
 	PaidOn      string    `json:"paid_on"`
+	Period      *string   `json:"period"` // the month it pays, for a monthly deal
 	Note        string    `json:"note"`
 	CreatedAt   time.Time `json:"created_at"`
 }
@@ -47,9 +62,14 @@ type DealPayment struct {
 // DealInput holds the editable deal fields.
 type DealInput struct {
 	PartnerID   Opt[int64]   `json:"partner_id"`
+	ProjectID   Opt[int64]   `json:"project_id"`
 	Mode        Opt[string]  `json:"mode"`
+	Recurrence  Opt[string]  `json:"recurrence"`
 	AmountCents Opt[int64]   `json:"amount_cents"`
 	Percent     Opt[float64] `json:"percent"`
+	Currency    Opt[string]  `json:"currency"`
+	StartMonth  Opt[string]  `json:"start_month"`
+	EndMonth    Opt[string]  `json:"end_month"`
 	Note        Opt[string]  `json:"note"`
 }
 
@@ -60,15 +80,17 @@ type DealFilter struct {
 	DealID    int64
 }
 
-const dealSelect = `SELECT d.id, d.project_id, p.name, p.own_product, p.currency, d.partner_id, c.name, c.partner_type,
-	d.mode, d.amount_cents, d.percent::float8, d.note, d.created_at,
+const dealSelect = `SELECT d.id, d.project_id, COALESCE(p.name, ''), COALESCE(p.own_product, false),
+	COALESCE(p.currency, d.currency, 'EUR'), d.partner_id, c.name, c.partner_type,
+	d.mode, d.recurrence, d.amount_cents, d.percent::float8,
+	to_char(d.start_month, 'YYYY-MM-DD'), to_char(d.end_month, 'YYYY-MM-DD'), d.note, d.created_at,
 	COALESCE((SELECT sum(amount_cents) FROM payments WHERE project_id = d.project_id), 0),
 	COALESCE((SELECT sum(amount_cents) FROM partner_payments WHERE deal_id = d.id), 0)
 FROM project_partners d
-JOIN projects p ON p.id = d.project_id
+LEFT JOIN projects p ON p.id = d.project_id
 JOIN clients c ON c.id = d.partner_id
 WHERE ($1 = 0 OR d.project_id = $1) AND ($2 = 0 OR d.partner_id = $2) AND ($3 = 0 OR d.id = $3)
-ORDER BY lower(p.name), lower(c.name), d.id`
+ORDER BY d.project_id IS NOT NULL, lower(COALESCE(p.name, '')), lower(c.name), d.id`
 
 // ListDeals returns deals with their totals and payments.
 func (s *Store) ListDeals(ctx context.Context, f DealFilter) ([]Deal, error) {
@@ -79,9 +101,10 @@ func (s *Store) ListDeals(ctx context.Context, f DealFilter) ([]Deal, error) {
 	deals, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Deal, error) {
 		var d Deal
 		err := r.Scan(&d.ID, &d.ProjectID, &d.ProjectName, &d.OwnProduct, &d.Currency, &d.PartnerID, &d.PartnerName,
-			&d.PartnerType, &d.Mode, &d.AmountCents, &d.Percent, &d.Note, &d.CreatedAt, &d.ProjectPaid, &d.PaidCents)
-		d.settle()
+			&d.PartnerType, &d.Mode, &d.Recurrence, &d.AmountCents, &d.Percent, &d.StartMonth, &d.EndMonth,
+			&d.Note, &d.CreatedAt, &d.ProjectPaid, &d.PaidCents)
 		d.Payments = []DealPayment{}
+		d.Months = []DealMonth{}
 		return d, err
 	})
 	if err != nil || len(deals) == 0 {
@@ -93,14 +116,15 @@ func (s *Store) ListDeals(ctx context.Context, f DealFilter) ([]Deal, error) {
 		ids[i] = deals[i].ID
 		byID[deals[i].ID] = &deals[i]
 	}
-	prows, err := s.pool.Query(ctx, `SELECT id, deal_id, amount_cents, to_char(paid_on, 'YYYY-MM-DD'), note, created_at
+	prows, err := s.pool.Query(ctx, `SELECT id, deal_id, amount_cents, to_char(paid_on, 'YYYY-MM-DD'),
+		to_char(period, 'YYYY-MM-DD'), note, created_at
 		FROM partner_payments WHERE deal_id = ANY($1) ORDER BY paid_on DESC, id DESC`, ids)
 	if err != nil {
 		return nil, err
 	}
 	payments, err := pgx.CollectRows(prows, func(r pgx.CollectableRow) (DealPayment, error) {
 		var p DealPayment
-		err := r.Scan(&p.ID, &p.DealID, &p.AmountCents, &p.PaidOn, &p.Note, &p.CreatedAt)
+		err := r.Scan(&p.ID, &p.DealID, &p.AmountCents, &p.PaidOn, &p.Period, &p.Note, &p.CreatedAt)
 		return p, err
 	})
 	if err != nil {
@@ -109,14 +133,74 @@ func (s *Store) ListDeals(ctx context.Context, f DealFilter) ([]Deal, error) {
 	for _, p := range payments {
 		byID[p.DealID].Payments = append(byID[p.DealID].Payments, p)
 	}
+	today := s.Today()
+	for i := range deals {
+		deals[i].settle(today)
+	}
 	return deals, nil
 }
 
-// settle computes what is due and what is left.
-func (d *Deal) settle() {
-	if d.Mode == "percent" {
+// MonthStart returns the first day of the month of a YYYY-MM-DD or YYYY-MM date.
+func MonthStart(date string) (string, bool) {
+	if len(date) >= 7 {
+		if t, err := time.Parse("2006-01", date[:7]); err == nil {
+			return t.Format(time.DateOnly), true
+		}
+	}
+	return "", false
+}
+
+// settle computes what is due and what is left, and for a monthly deal
+// which months are paid. A payment naming a month pays that month; other
+// payments cover the oldest months first.
+func (d *Deal) settle(today string) {
+	switch {
+	case d.Mode == "percent":
 		d.DueCents = int64(math.Round(float64(d.ProjectPaid) * d.Percent / 100))
-	} else {
+	case d.Recurrence == "monthly" && d.StartMonth != nil:
+		d.DueCents = 0
+		current, _ := MonthStart(today)
+		start, err := time.Parse(time.DateOnly, *d.StartMonth)
+		if err != nil {
+			break
+		}
+		named := map[string]*DealPayment{}
+		var namedTotal int64
+		for i := range d.Payments {
+			if p := &d.Payments[i]; p.Period != nil {
+				named[*p.Period] = p
+				namedTotal += p.AmountCents
+			}
+		}
+		free := d.PaidCents - namedTotal
+		var months []DealMonth
+		for m := start; len(months) < 1200; m = m.AddDate(0, 1, 0) {
+			ms := m.Format(time.DateOnly)
+			if d.EndMonth != nil && ms > *d.EndMonth {
+				break
+			}
+			dm := DealMonth{Period: ms, Upcoming: ms > current}
+			if p, ok := named[ms]; ok {
+				dm.PaymentID = &p.ID
+				dm.Paid = p.AmountCents >= d.AmountCents
+			}
+			if !dm.Upcoming {
+				d.DueCents += d.AmountCents
+				if !dm.Paid && free >= d.AmountCents {
+					dm.Paid = true
+					free -= d.AmountCents
+				}
+			}
+			months = append(months, dm)
+			if dm.Upcoming {
+				break
+			}
+		}
+		for i, j := 0, len(months)-1; i < j; i, j = i+1, j-1 {
+			months[i], months[j] = months[j], months[i]
+		}
+		d.Months = months
+	default:
 		d.DueCents = d.AmountCents
 	}
 	d.RemainingCents = max(d.DueCents-d.PaidCents, 0)
@@ -134,12 +218,18 @@ func (s *Store) DealByID(ctx context.Context, id int64) (Deal, error) {
 	return deals[0], nil
 }
 
-// CreateDeal links a partner to a project.
-func (s *Store) CreateDeal(ctx context.Context, projectID int64, in DealInput) (int64, error) {
+// CreateDeal records a deal with a partner, on a project when ProjectID is set.
+func (s *Store) CreateDeal(ctx context.Context, in DealInput) (int64, error) {
 	var id int64
-	err := s.pool.QueryRow(ctx, `INSERT INTO project_partners (project_id, partner_id, mode, amount_cents, percent, note)
-		VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-		projectID, val(in.PartnerID), val(in.Mode), val(in.AmountCents), val(in.Percent), val(in.Note)).Scan(&id)
+	recurrence := "once"
+	if in.Recurrence.Value != nil {
+		recurrence = *in.Recurrence.Value
+	}
+	err := s.pool.QueryRow(ctx, `INSERT INTO project_partners
+		(project_id, partner_id, mode, recurrence, amount_cents, percent, currency, start_month, end_month, note)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8::date, $9::date, $10) RETURNING id`,
+		in.ProjectID.Value, val(in.PartnerID), val(in.Mode), recurrence, val(in.AmountCents), val(in.Percent),
+		in.Currency.Value, in.StartMonth.Value, in.EndMonth.Value, val(in.Note)).Scan(&id)
 	return id, mapErr(err)
 }
 
@@ -150,6 +240,9 @@ func (s *Store) UpdateDeal(ctx context.Context, id int64, in DealInput) error {
 	addReq(&u, "amount_cents", in.AmountCents)
 	addReq(&u, "percent", in.Percent)
 	addReq(&u, "note", in.Note)
+	addReq(&u, "recurrence", in.Recurrence)
+	addOpt(&u, "start_month", in.StartMonth)
+	addOpt(&u, "end_month", in.EndMonth)
 	if in.Mode.Set && in.Mode.Value != nil {
 		if *in.Mode.Value == "percent" && !in.AmountCents.Set {
 			u.sets = append(u.sets, "amount_cents = 0")
@@ -168,9 +261,9 @@ func (s *Store) DeleteDeal(ctx context.Context, id int64) error {
 
 // CreateDealPayment records money settled on a deal.
 func (s *Store) CreateDealPayment(ctx context.Context, p DealPayment) (DealPayment, error) {
-	err := s.pool.QueryRow(ctx, `INSERT INTO partner_payments (deal_id, amount_cents, paid_on, note)
-		VALUES ($1, $2, $3::date, $4) RETURNING id, to_char(paid_on, 'YYYY-MM-DD'), created_at`,
-		p.DealID, p.AmountCents, p.PaidOn, p.Note).Scan(&p.ID, &p.PaidOn, &p.CreatedAt)
+	err := s.pool.QueryRow(ctx, `INSERT INTO partner_payments (deal_id, amount_cents, paid_on, period, note)
+		VALUES ($1, $2, $3::date, $4::date, $5) RETURNING id, to_char(paid_on, 'YYYY-MM-DD'), created_at`,
+		p.DealID, p.AmountCents, p.PaidOn, p.Period, p.Note).Scan(&p.ID, &p.PaidOn, &p.CreatedAt)
 	return p, mapErr(err)
 }
 

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -25,10 +26,14 @@ var (
 // Store wraps the connection pool.
 type Store struct {
 	pool *pgxpool.Pool
+	// Today returns the local date (YYYY-MM-DD); the server sets it to its time zone.
+	Today func() string
 }
 
 // New creates a Store.
-func New(pool *pgxpool.Pool) *Store { return &Store{pool: pool} }
+func New(pool *pgxpool.Pool) *Store {
+	return &Store{pool: pool, Today: func() string { return time.Now().UTC().Format(time.DateOnly) }}
+}
 
 // Pool exposes the pool for health checks.
 func (s *Store) Pool() *pgxpool.Pool { return s.pool }

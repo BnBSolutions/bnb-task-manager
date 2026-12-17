@@ -44,7 +44,7 @@ func New(cfg config.Config, st *store.Store, n *telegram.Notifier, log *slog.Log
 			version = hex.EncodeToString(sum[:6])
 		}
 	}
-	return &Server{
+	srv := &Server{
 		version: version,
 		cfg:     cfg,
 		store:   st,
@@ -55,6 +55,8 @@ func New(cfg config.Config, st *store.Store, n *telegram.Notifier, log *slog.Log
 		portal:  auth.NewLimiter(30, 10*time.Minute),
 		nowFunc: time.Now,
 	}
+	st.Today = srv.today
+	return srv
 }
 
 // today returns the current local date as YYYY-MM-DD.
@@ -92,6 +94,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	admin("DELETE /api/clients/{id}", s.handleDeleteClient)
 	admin("GET /api/clients/{id}/deals", s.handleListClientDeals)
 	admin("POST /api/projects/{id}/deals", s.handleCreateDeal)
+	admin("POST /api/deals", s.handleCreateDeal)
 	admin("PATCH /api/deals/{id}", s.handleUpdateDeal)
 	admin("DELETE /api/deals/{id}", s.handleDeleteDeal)
 	admin("POST /api/deals/{id}/payments", s.handleCreateDealPayment)

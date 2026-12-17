@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { FileList } from "../components/Files";
-import { DealsTable } from "../components/Partners";
+import { PartnerDeals } from "../components/Partners";
 import { CopyButton, Empty, ErrorText, Loading, ProgressBar, StageBadge, useKinds } from "../components/ui";
 import { useI18n, type DictKey } from "../i18n";
 import { api } from "../lib/api";
@@ -154,9 +154,9 @@ export function ClientProfilePage() {
       {partner && (
         <div className="card" style={{ marginTop: 16 }}>
           <div className="card-head">
-            <h2>{t("partnerProjects")}</h2>
+            <h2>{t("partnerDeals")}</h2>
           </div>
-          <DealsTable deals={deals} />
+          <PartnerDeals partnerId={c.id} deals={deals} />
         </div>
       )}
 

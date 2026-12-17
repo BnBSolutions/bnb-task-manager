@@ -214,9 +214,13 @@ function PartnerMoney({ deals }: { deals: Deal[] }) {
             {deals.map((d) => (
               <tr key={d.id}>
                 <td>
-                  <Link className="strong" to={`/account/projects/${d.project_id}`}>
-                    {d.project_name}
-                  </Link>
+                  {d.project_id !== null ? (
+                    <Link className="strong" to={`/account/projects/${d.project_id}`}>
+                      {d.project_name}
+                    </Link>
+                  ) : (
+                    <span className="strong">{t("generalDeal")}</span>
+                  )}
                   {d.own_product && <span className="badge" style={{ marginLeft: 6 }}>{t("ownProduct")}</span>}
                 </td>
                 <td className="small">

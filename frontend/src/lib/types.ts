@@ -255,12 +255,22 @@ export interface DealPayment {
   deal_id: number;
   amount_cents: number;
   paid_on: string;
+  period: string | null;
   note: string;
 }
 
+export interface DealMonth {
+  period: string;
+  paid: boolean;
+  upcoming: boolean;
+  payment_id: number | null;
+}
+
+export type DealRecurrence = "once" | "monthly";
+
 export interface Deal {
   id: number;
-  project_id: number;
+  project_id: number | null;
   project_name: string;
   own_product: boolean;
   currency: string;
@@ -268,13 +278,17 @@ export interface Deal {
   partner_name: string;
   partner_type: PartnerType | null;
   mode: DealMode;
+  recurrence: DealRecurrence;
   amount_cents: number;
   percent: number;
+  start_month: string | null;
+  end_month: string | null;
   note: string;
   project_paid_cents: number;
   due_cents: number;
   paid_cents: number;
   remaining_cents: number;
+  months: DealMonth[];
   payments: DealPayment[];
 }
 

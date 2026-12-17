@@ -55,8 +55,20 @@ func dealTerms(d store.Deal) telegram.L {
 		if d.Mode == "percent" {
 			return trimPercent(d.Percent) + "%"
 		}
-		return telegram.Word(d.Mode)(l) + " " + telegram.FormatMoney(d.AmountCents, d.Currency)
+		out := telegram.Word(d.Mode)(l) + " " + telegram.FormatMoney(d.AmountCents, d.Currency)
+		if d.Recurrence == "monthly" {
+			out += " " + telegram.Word("per_month")(l)
+		}
+		return out
 	}
+}
+
+// dealProject names a deal's project, or says it has none.
+func dealProject(d store.Deal) any {
+	if d.ProjectID == nil {
+		return telegram.Word("no_project")
+	}
+	return d.ProjectName
 }
 
 func trimPercent(p float64) string {
