@@ -89,6 +89,11 @@ func (s *Server) handleDownloadFile(w http.ResponseWriter, r *http.Request, u st
 		s.fail(w, r, err)
 		return
 	}
+	s.serveFile(w, r, id)
+}
+
+// serveFile sends a stored file; the caller has checked access.
+func (s *Server) serveFile(w http.ResponseWriter, r *http.Request, id int64) {
 	f, data, err := s.store.FileData(r.Context(), id)
 	if err != nil {
 		s.fail(w, r, err)

@@ -42,6 +42,10 @@ export interface Client {
   referred_by: number | null;
   referred_by_name: string | null;
   referral_count: number;
+  access: "propose" | "view";
+  account_active: boolean;
+  account_invited: boolean;
+  last_login: string | null;
   receive: Record<string, number>;
   owe: Record<string, number>;
   name: string;
@@ -128,6 +132,7 @@ export interface MonthlyCharge {
 
 export interface ChargeMonth {
   charge_id: number;
+  charge_name: string;
   period: string;
   amount_cents: number;
   paid_cents: number;
@@ -136,16 +141,6 @@ export interface ChargeMonth {
   payment_id: number | null;
 }
 
-export interface ShareLink {
-  id: number;
-  project_id: number;
-  client_name: string | null;
-  token: string;
-  access: "propose" | "view";
-  label: string;
-  revoked_at: string | null;
-  created_at: string;
-}
 
 export interface FileInfo {
   id: number;
@@ -180,7 +175,6 @@ export interface ProjectDetail {
   charges: MonthlyCharge[];
   months: ChargeMonth[];
   deals: Deal[];
-  shares: ShareLink[];
   files: FileInfo[];
   messages: Message[];
 }
@@ -255,41 +249,6 @@ export interface Report {
   received_cents: Record<string, number>;
 }
 
-export interface PortalTask {
-  id: number;
-  title: string;
-  description: string;
-  stage: Stage;
-  status: TaskStatus;
-  estimate_minutes: number;
-  planned_date: string | null;
-  mine: boolean;
-}
-
-export interface PortalMessage {
-  id: number;
-  author_name: string;
-  from_client: boolean;
-  body: string;
-  created_at: string;
-}
-
-export interface Portal {
-  access: "propose" | "view";
-  client_name: string | null;
-  project_name: string;
-  kinds: ProjectKind[];
-  stage: Stage;
-  status: ProjectStatus;
-  deadline: string | null;
-  progress: number;
-  tasks_total: number;
-  tasks_done: number;
-  tasks: PortalTask[];
-  messages: PortalMessage[];
-  telegram_allowed: boolean;
-  telegram_linked: boolean;
-}
 
 export interface DealPayment {
   id: number;
@@ -317,4 +276,99 @@ export interface Deal {
   paid_cents: number;
   remaining_cents: number;
   payments: DealPayment[];
+}
+
+export interface AccountMe {
+  id: number;
+  kind: ClientKind;
+  partner_type: PartnerType | null;
+  name: string;
+  company: string;
+  country: string;
+  email: string;
+  phone: string;
+  access: "propose" | "view";
+  telegram_allowed: boolean;
+  telegram_linked: boolean;
+}
+
+export interface AccountProject {
+  id: number;
+  name: string;
+  client_name: string | null;
+  kinds: ProjectKind[];
+  own_product: boolean;
+  own: boolean;
+  stage: Stage;
+  status: ProjectStatus;
+  deadline: string | null;
+  progress: number;
+  tasks_total: number;
+  tasks_done: number;
+  currency: string;
+  price_cents: number;
+  monthly_cents: number;
+  billed_cents: number;
+  paid_cents: number;
+  remaining_cents: number;
+  next_due: string | null;
+  overdue: boolean;
+}
+
+export interface AccountTask {
+  id: number;
+  title: string;
+  description: string;
+  stage: Stage;
+  status: TaskStatus;
+  estimate_minutes: number;
+  planned_date: string | null;
+  mine: boolean;
+}
+
+export interface AccountMessage {
+  id: number;
+  author_name: string;
+  from_client: boolean;
+  body: string;
+  created_at: string;
+}
+
+export interface AccountOverview {
+  me: AccountMe;
+  projects: AccountProject[];
+  deals: Deal[];
+  referrals: string[];
+}
+
+export interface AccountProjectDetail {
+  project: AccountProject;
+  stages: Stage[];
+  tasks: AccountTask[];
+  messages: AccountMessage[];
+  files: FileInfo[];
+  payments: Payment[];
+  months: ChargeMonth[];
+  deals: Deal[];
+}
+
+export interface ClientPayment {
+  id: number;
+  project_id: number;
+  project_name: string;
+  currency: string;
+  kind: "advance" | "payment";
+  amount_cents: number;
+  paid_on: string;
+  note: string;
+}
+
+export interface ClientProfile {
+  client: Client;
+  projects: Project[];
+  payments: ClientPayment[];
+  deals: Deal[];
+  referrals: Client[];
+  messages: Message[];
+  files: FileInfo[];
 }

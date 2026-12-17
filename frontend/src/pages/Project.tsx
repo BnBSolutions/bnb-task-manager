@@ -6,7 +6,7 @@ import { ProjectPartners } from "../components/Partners";
 import { ProjectForm } from "../components/ProjectForm";
 import { TaskModal } from "../components/TaskModal";
 import { TaskRow } from "../components/TaskRow";
-import { CopyButton, Empty, ErrorText, Field, Loading, ProgressBar, StageStepper, useKinds, useMinutes } from "../components/ui";
+import { Empty, ErrorText, Field, Loading, ProgressBar, StageStepper, useKinds, useMinutes } from "../components/ui";
 import { useI18n, type DictKey } from "../i18n";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
@@ -15,7 +15,7 @@ import { fmtDate, fmtDateTime, fmtMoney, parseMoney } from "../lib/format";
 import { keys, useInvalidateWork, useProject, useSettings } from "../lib/queries";
 import { STAGES, type ProjectDetail, type Stage } from "../lib/types";
 
-type Tab = "tasks" | "files" | "payments" | "partners" | "messages" | "links";
+type Tab = "tasks" | "files" | "payments" | "partners" | "messages";
 
 export function ProjectPage() {
   const id = Number(useParams().id);
@@ -124,7 +124,6 @@ export function ProjectPage() {
             ["payments", "tabPayments", 0],
             ["partners", "tabPartners", 0],
             ["messages", "tabMessages", openQuestions],
-            ["links", "tabLinks", 0],
           ] as [Tab, DictKey, number][]
         ).map(([k, label, n]) => (
           <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
@@ -144,7 +143,6 @@ export function ProjectPage() {
       )}
       {tab === "partners" && <ProjectPartners detail={detail.data} />}
       {tab === "messages" && <MessagesTab detail={detail.data} />}
-      {tab === "links" && <LinksTab detail={detail.data} />}
 
       {editing && <ProjectForm project={p} onClose={() => setEditing(false)} />}
     </>
@@ -532,91 +530,6 @@ function MessagesTab({ detail }: { detail: ProjectDetail }) {
         <button className="btn primary" disabled={!body.trim() || send.isPending}>
           {t("send")}
         </button>
-      </form>
-    </div>
-  );
-}
-
-function LinksTab({ detail }: { detail: ProjectDetail }) {
-  const { t, locale } = useI18n();
-  const refresh = useRefreshProject(detail.project.id);
-  const [access, setAccess] = useState<"propose" | "view">("propose");
-  const [label, setLabel] = useState("");
-  const create = useMutation({
-    mutationFn: () => api.post(`/api/projects/${detail.project.id}/shares`, { access, label }),
-    onSuccess: async () => {
-      setLabel("");
-      await refresh();
-    },
-  });
-  const revoke = useMutation({ mutationFn: (id: number) => api.del(`/api/shares/${id}`), onSuccess: refresh });
-  const url = (token: string) => `${window.location.origin}/c/${token}`;
-  return (
-    <div className="grid grid-2">
-      <div className="card">
-        <div className="card-head">
-          <h2>{t("tabLinks")}</h2>
-        </div>
-        {detail.shares.length === 0 ? (
-          <Empty>—</Empty>
-        ) : (
-          <div className="stack">
-            {detail.shares.map((s) => (
-              <div key={s.id} className="file" style={{ opacity: s.revoked_at ? 0.5 : 1 }}>
-                <div className="stack" style={{ gap: 3, flex: 1, minWidth: 0 }}>
-                  <div className="row">
-                    <span className={`badge${s.access === "propose" ? " dark" : ""}`}>{s.access === "propose" ? t("linkPropose") : t("linkView")}</span>
-                    <span className="strong ellipsis">{s.label || s.client_name || ""}</span>
-                  </div>
-                  <span className="small muted ellipsis">{s.revoked_at ? t("revoked") : url(s.token)}</span>
-                  <span className="small muted">{fmtDateTime(s.created_at, locale)}</span>
-                </div>
-                {!s.revoked_at && (
-                  <>
-                    <CopyButton text={url(s.token)} />
-                    <a className="btn sm" href={url(s.token)} target="_blank" rel="noreferrer">
-                      {t("open")}
-                    </a>
-                    <button className="btn sm danger" onClick={() => confirm(t("confirmDelete")) && revoke.mutate(s.id)}>
-                      {t("revoke")}
-                    </button>
-                  </>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-      <form
-        className="card"
-        onSubmit={(e) => {
-          e.preventDefault();
-          create.mutate();
-        }}
-      >
-        <div className="card-head">
-          <h2>{t("createLink")}</h2>
-        </div>
-        <p className="muted" style={{ marginTop: 0 }}>
-          {t("linksHint")}
-        </p>
-        <div className="stack">
-          <label className="check">
-            <input type="radio" checked={access === "propose"} onChange={() => setAccess("propose")} /> {t("linkPropose")}
-          </label>
-          <label className="check">
-            <input type="radio" checked={access === "view"} onChange={() => setAccess("view")} /> {t("linkView")}
-          </label>
-          <Field label={t("linkLabel")}>
-            <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} />
-          </Field>
-        </div>
-        <ErrorText error={create.error} />
-        <div className="form-actions">
-          <button className="btn primary" disabled={create.isPending}>
-            {t("createLink")}
-          </button>
-        </div>
       </form>
     </div>
   );

@@ -5,7 +5,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/BnBSolutions/bnb-task-manager/backend/internal/auth"
 	"github.com/BnBSolutions/bnb-task-manager/backend/internal/store"
 	"github.com/BnBSolutions/bnb-task-manager/backend/internal/telegram"
 )
@@ -117,7 +116,6 @@ type ProjectDetail struct {
 	Charges  []store.MonthlyCharge `json:"charges"`
 	Months   []store.ChargeMonth   `json:"months"`
 	Deals    []store.Deal          `json:"deals"`
-	Shares   []store.ShareLink     `json:"shares"`
 	Files    []store.File          `json:"files"`
 	Messages []store.Message       `json:"messages"`
 }
@@ -145,10 +143,8 @@ func (s *Server) handleGetProject(w http.ResponseWriter, r *http.Request, u stor
 			d.Deals, err = s.store.ListDeals(ctx, store.DealFilter{ProjectID: id})
 		}
 		if err == nil {
-			if d.Shares, err = s.store.ListShareLinks(ctx, id); err == nil {
-				if d.Files, err = s.store.ProjectFiles(ctx, id); err == nil {
-					d.Messages, err = s.store.ProjectMessages(ctx, id)
-				}
+			if d.Files, err = s.store.ProjectFiles(ctx, id); err == nil {
+				d.Messages, err = s.store.ProjectMessages(ctx, id)
 			}
 		}
 	}
@@ -312,70 +308,5 @@ func (s *Server) handleDeletePayment(w http.ResponseWriter, r *http.Request, u s
 		return
 	}
 	s.notify.Activity(u, telegram.CatMoney, "payment_deleted", pay.ProjectName, money(pay.AmountCents, pay.Currency))
-	w.WriteHeader(http.StatusNoContent)
-}
-
-// ---- share links ----
-
-func (s *Server) handleCreateShare(w http.ResponseWriter, r *http.Request, u store.User) {
-	id, err := pathID(r)
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	var in struct {
-		Access   string `json:"access"`
-		Label    string `json:"label"`
-		ClientID *int64 `json:"client_id"`
-	}
-	if err := decode(r, &in); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	if in.Access != "propose" && in.Access != "view" {
-		s.fail(w, r, invalid("bad_access", "access must be propose or view"))
-		return
-	}
-	if in.ClientID == nil {
-		p, err := s.store.ProjectByID(r.Context(), s.today(), id)
-		if err != nil {
-			s.fail(w, r, err)
-			return
-		}
-		in.ClientID = p.ClientID
-	}
-	if _, err := s.store.CreateShareLink(r.Context(), store.ShareLink{
-		ProjectID: id, ClientID: in.ClientID, Token: auth.RandomToken(24), Access: in.Access, Label: strings.TrimSpace(in.Label),
-	}); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	links, err := s.store.ListShareLinks(r.Context(), id)
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	if pn, err := s.store.ProjectName(r.Context(), id); err == nil {
-		s.notify.Activity(u, telegram.CatProjects, "share_created", pn.ProjectName)
-	}
-	writeJSON(w, http.StatusCreated, links)
-}
-
-func (s *Server) handleRevokeShare(w http.ResponseWriter, r *http.Request, u store.User) {
-	id, err := pathID(r)
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	sh, err := s.store.ShareSubject(r.Context(), id)
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	if err := s.store.RevokeShareLink(r.Context(), id); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	s.notify.Activity(u, telegram.CatProjects, "share_revoked", sh.ProjectName)
 	w.WriteHeader(http.StatusNoContent)
 }

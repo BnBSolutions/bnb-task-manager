@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { DealsTable } from "../components/Partners";
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { CopyButton, Empty, ErrorText, Field, Loading, Modal } from "../components/ui";
 import { useI18n } from "../i18n";
 import { api } from "../lib/api";
@@ -36,6 +37,7 @@ export function ClientsPage() {
   const clients = useClients();
   const [editing, setEditing] = useState<Client | "new" | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
+  const navigate = useNavigate();
   if (!clients.data) return <Loading />;
   const list = clients.data.filter(
     (c) => filter === "all" || (filter === "client" ? c.kind === "client" : c.kind === "partner" && c.partner_type === filter),
@@ -70,12 +72,13 @@ export function ClientsPage() {
                 <th>{t("phone")}</th>
                 <th className="num">{t("projectsCount")}</th>
                 <th>{t("balance")}</th>
+                <th>{t("account")}</th>
                 <th>Telegram</th>
               </tr>
             </thead>
             <tbody>
               {list.map((c) => (
-                <tr key={c.id} className="click" onClick={() => setEditing(c)}>
+                <tr key={c.id} className="click" onClick={() => navigate(`/clients/${c.id}`)}>
                   <td>
                     <span className="strong">{c.name}</span>{" "}
                     {c.kind === "partner" && (
@@ -100,6 +103,15 @@ export function ClientsPage() {
                     <Balance c={c} />
                   </td>
                   <td>
+                    {c.account_active ? (
+                      <span className="badge green">{t("accountActive")}</span>
+                    ) : c.account_invited ? (
+                      <span className="badge amber">{t("accountInvited")}</span>
+                    ) : (
+                      <span className="muted">—</span>
+                    )}
+                  </td>
+                  <td>
                     {c.telegram_allowed ? (
                       <span className={`badge${c.telegram_linked ? " green" : " amber"}`}>
                         {c.telegram_linked ? t("telegramLinked") : t("telegramNotLinked")}
@@ -119,7 +131,7 @@ export function ClientsPage() {
   );
 }
 
-function ClientForm({ client, onClose }: { client?: Client; onClose: () => void }) {
+export function ClientForm({ client, onClose }: { client?: Client; onClose: () => void }) {
   const { t } = useI18n();
   const clients = useClients();
   const partners = (clients.data ?? []).filter((c) => c.kind === "partner" && c.id !== client?.id);

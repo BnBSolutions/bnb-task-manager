@@ -11,8 +11,9 @@ export function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const login = useMutation({
-    mutationFn: () => api.post("/api/auth/login", { email, password }),
-    onSuccess: () => refresh(),
+    mutationFn: () => api.post<{ account?: boolean }>("/api/auth/login", { email, password }),
+    // Clients and partners log in here too, and go to their own account.
+    onSuccess: (r) => (r.account ? window.location.assign("/account") : refresh()),
   });
   return (
     <div className="login-wrap">

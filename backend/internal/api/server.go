@@ -108,8 +108,6 @@ func (s *Server) routes(mux *http.ServeMux) {
 	admin("PATCH /api/charges/{id}", s.handleUpdateCharge)
 	admin("DELETE /api/charges/{id}", s.handleDeleteCharge)
 	admin("POST /api/charges/{id}/pay", s.handlePayChargeMonth)
-	admin("POST /api/projects/{id}/shares", s.handleCreateShare)
-	admin("DELETE /api/shares/{id}", s.handleRevokeShare)
 	admin("POST /api/projects/{id}/messages", s.handleCreateProjectMessage)
 
 	admin("GET /api/tasks", s.handleListTasks)
@@ -136,11 +134,26 @@ func (s *Server) routes(mux *http.ServeMux) {
 	admin("DELETE /api/telegram/link", s.handleTelegramUnlinkMe)
 	admin("POST /api/clients/{id}/telegram/link", s.handleTelegramLinkClient)
 
-	// Client portal: no login, access is the secret token in the link.
-	mux.HandleFunc("GET /api/portal/{token}", s.handlePortal)
-	mux.HandleFunc("POST /api/portal/{token}/messages", s.handlePortalMessage)
-	mux.HandleFunc("POST /api/portal/{token}/tasks", s.handlePortalProposal)
-	mux.HandleFunc("POST /api/portal/{token}/telegram", s.handlePortalTelegram)
+	admin("GET /api/clients/{id}/profile", s.handleClientProfile)
+	admin("POST /api/clients/{id}/invite", s.handleInviteClient)
+	admin("PATCH /api/clients/{id}/account", s.handleUpdateAccountAccess)
+
+	// Client and partner accounts.
+	account := func(pattern string, h func(http.ResponseWriter, *http.Request, store.Client)) {
+		mux.Handle(pattern, s.requireAccount(h))
+	}
+	mux.HandleFunc("GET /api/account/invite/{token}", s.handleGetInvite)
+	mux.HandleFunc("POST /api/account/invite/{token}", s.handleAcceptInvite)
+	mux.HandleFunc("POST /api/account/logout", s.handleAccountLogout)
+	account("GET /api/account/me", s.handleAccountMe)
+	account("PATCH /api/account/me", s.handleUpdateAccountMe)
+	account("GET /api/account/overview", s.handleAccountOverview)
+	account("GET /api/account/projects/{id}", s.handleAccountProject)
+	account("POST /api/account/projects/{id}/messages", s.handleAccountMessage)
+	account("POST /api/account/projects/{id}/tasks", s.handleAccountProposal)
+	account("GET /api/account/files/{id}", s.handleAccountFile)
+	account("POST /api/account/telegram", s.handleAccountTelegramLink)
+	account("DELETE /api/account/telegram", s.handleAccountTelegramUnlink)
 
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "unknown endpoint")

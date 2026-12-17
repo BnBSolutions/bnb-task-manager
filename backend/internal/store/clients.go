@@ -9,35 +9,40 @@ import (
 
 // Client is a customer of the firm.
 type Client struct {
-	ID              int64     `json:"id"`
-	Kind            string    `json:"kind"`
-	PartnerType     *string   `json:"partner_type"` // product | referral, partners only
-	ReferredBy      *int64    `json:"referred_by"`  // the partner who brought this client
-	ReferredByName  *string   `json:"referred_by_name"`
-	ReferralCount   int       `json:"referral_count"` // clients this partner brought
-	Receive         Money     `json:"receive"`        // still to receive from this partner, by currency
-	Owe             Money     `json:"owe"`            // still to pay this partner, by currency
-	Name            string    `json:"name"`
-	Company         string    `json:"company"`
-	Country         string    `json:"country"`
-	Email           string    `json:"email"`
-	Phone           string    `json:"phone"`
-	Notes           string    `json:"notes"`
-	TelegramAllowed bool      `json:"telegram_allowed"`
-	TelegramLinked  bool      `json:"telegram_linked"`
-	TelegramChatID  *int64    `json:"-"`
-	ProjectCount    int       `json:"project_count"`
-	CreatedAt       time.Time `json:"created_at"`
+	ID              int64      `json:"id"`
+	Kind            string     `json:"kind"`
+	PartnerType     *string    `json:"partner_type"` // product | referral, partners only
+	ReferredBy      *int64     `json:"referred_by"`  // the partner who brought this client
+	ReferredByName  *string    `json:"referred_by_name"`
+	ReferralCount   int        `json:"referral_count"` // clients this partner brought
+	Receive         Money      `json:"receive"`        // still to receive from this partner, by currency
+	Owe             Money      `json:"owe"`            // still to pay this partner, by currency
+	Name            string     `json:"name"`
+	Company         string     `json:"company"`
+	Country         string     `json:"country"`
+	Email           string     `json:"email"`
+	Phone           string     `json:"phone"`
+	Notes           string     `json:"notes"`
+	TelegramAllowed bool       `json:"telegram_allowed"`
+	TelegramLinked  bool       `json:"telegram_linked"`
+	TelegramChatID  *int64     `json:"-"`
+	ProjectCount    int        `json:"project_count"`
+	Access          string     `json:"access"`          // propose | view, for their own account
+	AccountActive   bool       `json:"account_active"`  // has a password and may log in
+	AccountInvited  bool       `json:"account_invited"` // an invite link is waiting to be used
+	LastLogin       *time.Time `json:"last_login"`
+	CreatedAt       time.Time  `json:"created_at"`
 }
 
 const clientCols = `c.id, c.kind, c.partner_type, c.referred_by, r.name,
 	(SELECT count(*) FROM clients x WHERE x.referred_by = c.id), c.name, c.company, c.country, c.email, c.phone, c.notes, c.telegram_allowed,
-	c.telegram_chat_id, (SELECT count(*) FROM projects p WHERE p.client_id = c.id), c.created_at`
+	c.telegram_chat_id, (SELECT count(*) FROM projects p WHERE p.client_id = c.id), c.created_at,
+	c.access, c.account_active, COALESCE(c.invite_expires > now(), false), c.last_login`
 
 func scanClient(row pgx.Row) (Client, error) {
 	var c Client
 	err := row.Scan(&c.ID, &c.Kind, &c.PartnerType, &c.ReferredBy, &c.ReferredByName, &c.ReferralCount, &c.Name, &c.Company, &c.Country, &c.Email, &c.Phone, &c.Notes, &c.TelegramAllowed,
-		&c.TelegramChatID, &c.ProjectCount, &c.CreatedAt)
+		&c.TelegramChatID, &c.ProjectCount, &c.CreatedAt, &c.Access, &c.AccountActive, &c.AccountInvited, &c.LastLogin)
 	c.TelegramLinked = c.TelegramChatID != nil
 	return c, mapErr(err)
 }

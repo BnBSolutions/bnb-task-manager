@@ -11,33 +11,34 @@ import (
 
 // Task is one piece of work inside a project.
 type Task struct {
-	ID              int64      `json:"id"`
-	ProjectID       int64      `json:"project_id"`
-	ProjectName     string     `json:"project_name"`
-	Title           string     `json:"title"`
-	Description     string     `json:"description"`
-	Stage           string     `json:"stage"`
-	Status          string     `json:"status"`
-	EstimateMinutes int        `json:"estimate_minutes"`
-	Deadline        *string    `json:"deadline"`
-	PlannedDate     *string    `json:"planned_date"`
-	AssigneeID      *int64     `json:"assignee_id"`
-	AssigneeName    *string    `json:"assignee_name"`
-	SortOrder       int        `json:"sort_order"`
-	DoneAt          *time.Time `json:"done_at"`
-	ProposedByShare *int64     `json:"proposed_by_share"`
-	ProposedBy      *string    `json:"proposed_by"`
-	CommentCount    int        `json:"comment_count"`
-	FileCount       int        `json:"file_count"`
-	Late            bool       `json:"late"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
+	ID               int64      `json:"id"`
+	ProjectID        int64      `json:"project_id"`
+	ProjectName      string     `json:"project_name"`
+	Title            string     `json:"title"`
+	Description      string     `json:"description"`
+	Stage            string     `json:"stage"`
+	Status           string     `json:"status"`
+	EstimateMinutes  int        `json:"estimate_minutes"`
+	Deadline         *string    `json:"deadline"`
+	PlannedDate      *string    `json:"planned_date"`
+	AssigneeID       *int64     `json:"assignee_id"`
+	AssigneeName     *string    `json:"assignee_name"`
+	SortOrder        int        `json:"sort_order"`
+	DoneAt           *time.Time `json:"done_at"`
+	ProposedByShare  *int64     `json:"proposed_by_share"`
+	ProposedByClient *int64     `json:"proposed_by_client"`
+	ProposedBy       *string    `json:"proposed_by"`
+	CommentCount     int        `json:"comment_count"`
+	FileCount        int        `json:"file_count"`
+	Late             bool       `json:"late"`
+	CreatedAt        time.Time  `json:"created_at"`
+	UpdatedAt        time.Time  `json:"updated_at"`
 }
 
 // taskSelect needs $1 = today's local date.
 const taskSelect = `SELECT t.id, t.project_id, p.name, t.title, t.description, t.stage, t.status, t.estimate_minutes,
 	to_char(t.deadline, 'YYYY-MM-DD'), to_char(t.planned_date, 'YYYY-MM-DD'), t.assignee_id, u.name, t.sort_order,
-	t.done_at, t.proposed_by_share, COALESCE(NULLIF(sc.name, ''), NULLIF(sl.label, '')),
+	t.done_at, t.proposed_by_share, t.proposed_by_client, COALESCE(pc.name, NULLIF(sc.name, ''), NULLIF(sl.label, '')),
 	(SELECT count(*) FROM messages m WHERE m.task_id = t.id),
 	(SELECT count(*) FROM files f WHERE f.task_id = t.id),
 	COALESCE(t.status IN ('todo', 'in_progress') AND (t.planned_date < $1::date OR t.deadline < $1::date), false),
@@ -46,13 +47,14 @@ FROM tasks t
 JOIN projects p ON p.id = t.project_id
 LEFT JOIN users u ON u.id = t.assignee_id
 LEFT JOIN share_links sl ON sl.id = t.proposed_by_share
-LEFT JOIN clients sc ON sc.id = sl.client_id`
+LEFT JOIN clients sc ON sc.id = sl.client_id
+LEFT JOIN clients pc ON pc.id = t.proposed_by_client`
 
 func scanTask(row pgx.Row) (Task, error) {
 	var t Task
 	err := row.Scan(&t.ID, &t.ProjectID, &t.ProjectName, &t.Title, &t.Description, &t.Stage, &t.Status,
 		&t.EstimateMinutes, &t.Deadline, &t.PlannedDate, &t.AssigneeID, &t.AssigneeName, &t.SortOrder,
-		&t.DoneAt, &t.ProposedByShare, &t.ProposedBy, &t.CommentCount, &t.FileCount, &t.Late, &t.CreatedAt, &t.UpdatedAt)
+		&t.DoneAt, &t.ProposedByShare, &t.ProposedByClient, &t.ProposedBy, &t.CommentCount, &t.FileCount, &t.Late, &t.CreatedAt, &t.UpdatedAt)
 	return t, mapErr(err)
 }
 
@@ -133,8 +135,9 @@ type TaskInput struct {
 
 // NewTaskMeta says who created a task.
 type NewTaskMeta struct {
-	CreatedBy       *int64
-	ProposedByShare *int64
+	CreatedBy        *int64
+	ProposedByShare  *int64
+	ProposedByClient *int64
 }
 
 // CreateTask inserts a task at the end of its day and returns its id.
@@ -149,13 +152,13 @@ func (s *Store) CreateTask(ctx context.Context, in TaskInput, meta NewTaskMeta) 
 	var id int64
 	err := s.pool.QueryRow(ctx, `INSERT INTO tasks
 		(project_id, title, description, stage, status, estimate_minutes, deadline, planned_date, assignee_id,
-		 created_by, proposed_by_share, done_at, sort_order)
-		VALUES ($1, $2, $3, $4, $5::text, $6, $7::date, $8::date, $9, $10, $11,
+		 created_by, proposed_by_share, proposed_by_client, done_at, sort_order)
+		VALUES ($1, $2, $3, $4, $5::text, $6, $7::date, $8::date, $9, $10, $11, $12,
 		        CASE WHEN $5::text = 'done' THEN now() END,
 		        COALESCE((SELECT max(sort_order) + 1 FROM tasks WHERE planned_date IS NOT DISTINCT FROM $8::date), 0))
 		RETURNING id`,
 		val(in.ProjectID), val(in.Title), val(in.Description), stage, status, val(in.EstimateMinutes),
-		in.Deadline.Value, in.PlannedDate.Value, in.AssigneeID.Value, meta.CreatedBy, meta.ProposedByShare).Scan(&id)
+		in.Deadline.Value, in.PlannedDate.Value, in.AssigneeID.Value, meta.CreatedBy, meta.ProposedByShare, meta.ProposedByClient).Scan(&id)
 	return id, mapErr(err)
 }
 

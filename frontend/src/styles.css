@@ -314,3 +314,10 @@ a.stat:hover { border-color: var(--ink-2); }
 .balance { display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; }
 
 .update-bar { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 100; background: var(--ink); color: #fff; padding: 8px 10px 8px 16px; border-radius: 10px; box-shadow: var(--shadow-lg); display: flex; gap: 12px; align-items: center; font-weight: 600; font-size: 13.5px; }
+
+/* Client / partner account */
+.account-nav { display: flex; gap: 4px; margin-left: 12px; }
+.account-nav a { color: #bbb; padding: 6px 10px; border-radius: 7px; font-weight: 600; font-size: 14px; }
+.account-nav a.active, .account-nav a:hover { color: #fff; background: #222; }
+.account-nav a { text-decoration: none; }
+.portal-top .btn { color: var(--ink); }

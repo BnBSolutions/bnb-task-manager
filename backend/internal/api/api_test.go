@@ -147,19 +147,36 @@ func TestFullFlow(t *testing.T) {
 		t.Fatalf("planning wrong: %+v", plan)
 	}
 
-	// Client link: proposal and question.
-	var shares []store.ShareLink
-	c.do("POST", fmt_("/api/projects/%d/shares", p.ID), map[string]any{"access": "propose"}, 201, &shares)
+	// Client account: invite, set password, log in, propose, ask.
+	c.do("POST", fmt_("/api/clients/%d/invite", cl.ID), nil, 400, nil) // no e-mail yet
+	c.do("PATCH", fmt_("/api/clients/%d", cl.ID), map[string]any{"email": "ion@example.com"}, 200, nil)
+	c.do("POST", fmt_("/api/clients/%d/invite", cl.ID), nil, 400, nil) // an admin's e-mail
+	c.do("PATCH", fmt_("/api/clients/%d", cl.ID), map[string]any{"email": "boss@acme.test"}, 200, nil)
+	var inv struct{ URL string }
+	c.do("POST", fmt_("/api/clients/%d/invite", cl.ID), nil, 200, &inv)
+	token := inv.URL[strings.LastIndex(inv.URL, "/")+1:]
 	pub := newClient(t, srv.URL)
-	var portal api.Portal
-	pub.do("GET", "/api/portal/"+shares[0].Token, nil, 200, &portal)
-	if portal.Progress != 55 || portal.ProjectName != "ACME site" { // 300 of 540 minutes done
-		t.Fatalf("portal wrong: %+v", portal)
+	pub.do("GET", "/api/account/me", nil, 401, nil)
+	pub.do("GET", "/api/account/invite/"+token, nil, 200, nil)
+	pub.do("POST", "/api/account/invite/"+token, map[string]any{"password": "short"}, 400, nil)
+	pub.do("POST", "/api/account/invite/"+token, map[string]any{"password": "client-pass-1"}, 200, nil)
+	pub.do("GET", "/api/account/invite/"+token, nil, 404, nil) // used up
+	pub.do("GET", "/api/projects", nil, 401, nil)               // an account is not an admin
+	pub.do("POST", "/api/account/logout", nil, 204, nil)
+	pub.do("POST", "/api/auth/login", map[string]string{"email": "BOSS@acme.test", "password": "nope-nope"}, 401, nil)
+	var login struct{ Account bool }
+	pub.do("POST", "/api/auth/login", map[string]string{"email": "BOSS@acme.test", "password": "client-pass-1"}, 200, &login)
+	if !login.Account {
+		t.Fatal("account login not flagged")
 	}
-	pub.do("POST", "/api/portal/"+shares[0].Token+"/tasks", map[string]any{"title": "Add a blog"}, 201, nil)
-	pub.do("POST", "/api/portal/"+shares[0].Token+"/messages", map[string]any{"body": "When is it ready?"}, 201, nil)
-	pub.do("GET", "/api/portal/not-a-real-token-123456789", nil, 404, nil)
-	pub.do("GET", "/api/projects", nil, 401, nil)
+	var ov api.AccountOverview
+	pub.do("GET", "/api/account/overview", nil, 200, &ov)
+	if len(ov.Projects) != 1 || ov.Projects[0].Progress != 55 || !ov.Projects[0].Own || ov.Projects[0].RemainingCents != 60000 {
+		t.Fatalf("overview wrong: %+v", ov)
+	}
+	pub.do("POST", fmt_("/api/account/projects/%d/tasks", p.ID), map[string]any{"title": "Add a blog"}, 201, nil)
+	pub.do("POST", fmt_("/api/account/projects/%d/messages", p.ID), map[string]any{"body": "When is it ready?"}, 201, nil)
+	pub.do("GET", fmt_("/api/account/projects/%d", p.ID+999), nil, 404, nil)
 
 	var inbox api.Inbox
 	c.do("GET", "/api/inbox", nil, 200, &inbox)
@@ -172,13 +189,20 @@ func TestFullFlow(t *testing.T) {
 	if len(inbox.Proposals) != 0 || len(inbox.Questions) != 0 {
 		t.Fatalf("inbox not cleared: %+v", inbox)
 	}
+	var apd api.AccountProjectDetail
+	pub.do("GET", fmt_("/api/account/projects/%d", p.ID), nil, 200, &apd)
+	if len(apd.Tasks) != 3 || len(apd.Messages) != 2 || len(apd.Payments) != 1 {
+		t.Fatalf("account project: %d tasks, %d messages, %d payments", len(apd.Tasks), len(apd.Messages), len(apd.Payments))
+	}
 
-	// View-only links cannot propose.
-	c.do("POST", fmt_("/api/projects/%d/shares", p.ID), map[string]any{"access": "view"}, 201, &shares)
-	pub.do("POST", "/api/portal/"+shares[0].Token+"/tasks", map[string]any{"title": "x"}, 403, nil)
-	pub.do("GET", "/api/portal/"+shares[0].Token, nil, 200, &portal)
-	if len(portal.Tasks) != 3 { // Design, Layout and the approved blog proposal
-		t.Fatalf("view link must see every task, got %d", len(portal.Tasks))
+	// View-only accounts cannot propose; a disabled account is logged out.
+	c.do("PATCH", fmt_("/api/clients/%d/account", cl.ID), map[string]any{"access": "view"}, 200, nil)
+	pub.do("POST", fmt_("/api/account/projects/%d/tasks", p.ID), map[string]any{"title": "x"}, 403, nil)
+	pub.do("PATCH", "/api/account/me", map[string]any{"phone": "+373 600"}, 200, nil)
+	var prof api.ClientProfile
+	c.do("GET", fmt_("/api/clients/%d/profile", cl.ID), nil, 200, &prof)
+	if !prof.Client.AccountActive || prof.Client.Phone != "+373 600" || len(prof.Projects) != 1 || len(prof.Payments) != 1 {
+		t.Fatalf("profile wrong: %+v", prof)
 	}
 
 	// Project without a deadline, paid only monthly (e.g. API access): three months billed, one paid.
@@ -264,6 +288,22 @@ func TestFullFlow(t *testing.T) {
 	if len(rep.PartnerDeals) != 2 {
 		t.Fatalf("report partner deals: %+v", rep.PartnerDeals)
 	}
+	// The referral partner's own account: the brought client's project, read-only and without its money.
+	c.do("PATCH", fmt_("/api/clients/%d", partner.ID), map[string]any{"email": "dev@studio.test"}, 200, nil)
+	c.do("POST", fmt_("/api/clients/%d/invite", partner.ID), nil, 200, &inv)
+	pa := newClient(t, srv.URL)
+	pa.do("POST", "/api/account/invite/"+inv.URL[strings.LastIndex(inv.URL, "/")+1:], map[string]any{"password": "partner-pass"}, 200, nil)
+	pa.do("GET", "/api/account/overview", nil, 200, &ov)
+	if len(ov.Projects) != 2 || ov.Projects[0].Own || ov.Projects[0].PaidCents != 0 || len(ov.Deals) != 1 || len(ov.Referrals) != 1 {
+		t.Fatalf("partner overview: %+v", ov)
+	}
+	pa.do("GET", fmt_("/api/account/projects/%d", p.ID), nil, 200, &apd)
+	if len(apd.Payments) != 0 || len(apd.Messages) != 0 || len(apd.Deals) != 1 {
+		t.Fatalf("partner project: %+v", apd)
+	}
+	pa.do("POST", fmt_("/api/account/projects/%d/messages", p.ID), map[string]any{"body": "hi"}, 404, nil)
+	pa.do("POST", fmt_("/api/account/projects/%d/tasks", p.ID), map[string]any{"title": "x"}, 404, nil)
+
 	c.do("PATCH", fmt_("/api/clients/%d", owner.ID), map[string]any{"kind": "client"}, 200, &owner)
 	if owner.PartnerType != nil {
 		t.Fatalf("client kept partner type: %+v", owner)
@@ -280,6 +320,10 @@ func TestFullFlow(t *testing.T) {
 		t.Fatalf("notify prefs: %+v", me)
 	}
 	c.do("PATCH", "/api/auth/me", map[string]any{"notify_categories": []string{"gossip"}}, 400, nil)
+
+	// The account sees partner-free data only; turning it off ends the session.
+	c.do("PATCH", fmt_("/api/clients/%d/account", cl.ID), map[string]any{"active": false}, 200, nil)
+	pub.do("GET", "/api/account/me", nil, 401, nil)
 
 	// File upload and download.
 	var buf bytes.Buffer

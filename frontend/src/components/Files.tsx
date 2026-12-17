@@ -50,7 +50,19 @@ export function UploadButton({
   );
 }
 
-export function FileList({ files, onChange, showKind }: { files: FileInfo[]; onChange: () => void; showKind?: boolean }) {
+export function FileList({
+  files,
+  onChange,
+  showKind,
+  readOnly,
+  base = "/api/files",
+}: {
+  files: FileInfo[];
+  onChange?: () => void;
+  showKind?: boolean;
+  readOnly?: boolean;
+  base?: string;
+}) {
   const { t, locale } = useI18n();
   const del = useMutation({ mutationFn: (id: number) => api.del(`/api/files/${id}`), onSuccess: onChange });
   if (files.length === 0) return <Empty>{t("noFiles")}</Empty>;
@@ -62,7 +74,7 @@ export function FileList({ files, onChange, showKind }: { files: FileInfo[]; onC
           <div key={f.id} className="file">
             <div className="ext">{ext}</div>
             <div className="stack" style={{ gap: 1, flex: 1, minWidth: 0 }}>
-              <a href={`/api/files/${f.id}`} target="_blank" rel="noreferrer" className="ellipsis">
+              <a href={`${base}/${f.id}`} target="_blank" rel="noreferrer" className="ellipsis">
                 {f.name}
               </a>
               <span className="muted small">
@@ -71,9 +83,11 @@ export function FileList({ files, onChange, showKind }: { files: FileInfo[]; onC
                 {f.uploaded_by ? ` · ${f.uploaded_by}` : ""}
               </span>
             </div>
-            <button className="btn sm ghost danger" onClick={() => confirm(t("confirmDelete")) && del.mutate(f.id)} aria-label={t("delete")}>
-              ✕
-            </button>
+            {!readOnly && (
+              <button className="btn sm ghost danger" onClick={() => confirm(t("confirmDelete")) && del.mutate(f.id)} aria-label={t("delete")}>
+                ✕
+              </button>
+            )}
           </div>
         );
       })}

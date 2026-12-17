@@ -10,7 +10,8 @@ import { DashboardPage } from "./pages/Dashboard";
 import { InboxPage } from "./pages/Inbox";
 import { LoginPage } from "./pages/Login";
 import { PlanningPage } from "./pages/Planning";
-import { PortalPage } from "./pages/Portal";
+import { AccountApp, InvitePage, OldLinkPage } from "./pages/Account";
+import { ClientProfilePage } from "./pages/ClientProfile";
 import { ProjectPage } from "./pages/Project";
 import { ProjectsPage } from "./pages/Projects";
 import { ReportsPage } from "./pages/Reports";
@@ -19,10 +20,13 @@ import { SettingsPage } from "./pages/Settings";
 export function App() {
   const location = useLocation();
   // The client portal is public and has its own layout.
-  if (location.pathname.startsWith("/c/")) {
+  // Clients and partners have their own app, with their own login.
+  if (/^\/(c|invite|account)(\/|$)/.test(location.pathname)) {
     return (
       <Routes>
-        <Route path="/c/:token" element={<PortalPage />} />
+        <Route path="/c/:token" element={<OldLinkPage />} />
+        <Route path="/invite/:token" element={<InvitePage />} />
+        <Route path="/account/*" element={<AccountApp />} />
       </Routes>
     );
   }
@@ -77,6 +81,7 @@ function AdminApp() {
           <Route path="/projects" element={<ProjectsPage />} />
           <Route path="/projects/:id" element={<ProjectPage />} />
           <Route path="/clients" element={<ClientsPage />} />
+          <Route path="/clients/:id" element={<ClientProfilePage />} />
           <Route path="/inbox" element={<InboxPage />} />
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/settings" element={<SettingsPage />} />

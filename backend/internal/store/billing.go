@@ -37,6 +37,7 @@ func MonthlyDates(start time.Time, billingDay int, until time.Time) []time.Time 
 // ChargeMonth is one billing month of a monthly charge and whether it is paid.
 type ChargeMonth struct {
 	ChargeID    int64  `json:"charge_id"`
+	ChargeName  string `json:"charge_name"`
 	Period      string `json:"period"` // the billing date
 	AmountCents int64  `json:"amount_cents"`
 	PaidCents   int64  `json:"paid_cents"`
@@ -59,11 +60,12 @@ type periodKey struct {
 }
 
 type obligation struct {
-	due      string // "" = no due date
-	amount   int64
-	chargeID int64 // 0 = the one-time price
-	upcoming bool
-	covered  int64
+	due        string // "" = no due date
+	amount     int64
+	chargeID   int64
+	chargeName string // 0 = the one-time price
+	upcoming   bool
+	covered    int64
 }
 
 // applyBilling computes what the client owes and returns every billing month.
@@ -107,7 +109,7 @@ func (p *Project) applyBilling(today string, charges []MonthlyCharge, periods []
 				break
 			}
 			upcoming := ds > today
-			obs = append(obs, obligation{due: ds, amount: c.AmountCents, chargeID: c.ID, upcoming: upcoming})
+			obs = append(obs, obligation{due: ds, amount: c.AmountCents, chargeID: c.ID, chargeName: c.Name, upcoming: upcoming})
 			if upcoming {
 				break
 			}
@@ -150,7 +152,7 @@ func (p *Project) applyBilling(today string, charges []MonthlyCharge, periods []
 	months := []ChargeMonth{}
 	for _, o := range obs {
 		if o.chargeID != 0 {
-			m := ChargeMonth{ChargeID: o.chargeID, Period: o.due, AmountCents: o.amount, PaidCents: o.covered,
+			m := ChargeMonth{ChargeID: o.chargeID, ChargeName: o.chargeName, Period: o.due, AmountCents: o.amount, PaidCents: o.covered,
 				Paid: o.covered >= o.amount, Upcoming: o.upcoming}
 			if pp, ok := tied[periodKey{o.chargeID, o.due}]; ok {
 				id := pp.PaymentID

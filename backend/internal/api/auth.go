@@ -74,8 +74,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	u, err := s.store.UserByEmail(r.Context(), strings.TrimSpace(in.Email))
 	if errors.Is(err, store.ErrNotFound) {
-		auth.BurnTime()
-		writeError(w, http.StatusUnauthorized, "bad_credentials", "wrong e-mail or password")
+		s.accountLogin(w, r, strings.TrimSpace(in.Email), in.Password)
 		return
 	}
 	if err != nil {
@@ -94,6 +93,29 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	s.setCookie(w, token, expires)
 	writeJSON(w, http.StatusOK, u)
+}
+
+// accountLogin logs in a client or partner; the answer says so with "account": true.
+func (s *Server) accountLogin(w http.ResponseWriter, r *http.Request, email, password string) {
+	c, hash, err := s.store.AccountByEmail(r.Context(), email)
+	if errors.Is(err, store.ErrNotFound) {
+		auth.BurnTime()
+		writeError(w, http.StatusUnauthorized, "bad_credentials", "wrong e-mail or password")
+		return
+	}
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if !auth.CheckPassword(hash, password) {
+		writeError(w, http.StatusUnauthorized, "bad_credentials", "wrong e-mail or password")
+		return
+	}
+	if err := s.startAccountSession(w, r, c); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"account": true, "name": c.Name})
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
