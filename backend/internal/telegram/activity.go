@@ -15,7 +15,7 @@ import (
 const (
 	CatTasks     = "tasks"     // tasks created, edited, done, deleted, comments
 	CatPlanning  = "planning"  // tasks moved to another day
-	CatProjects  = "projects"  // projects, stages, client links
+	CatProjects  = "projects"  // projects, stages, client accounts
 	CatMoney     = "money"     // payments, monthly charges, partner settlements
 	CatClients   = "clients"   // client proposals and questions, replies, client records
 	CatFiles     = "files"     // uploads and deletions

@@ -2,6 +2,8 @@
 
 Aplicație internă pentru proiectele, taskurile și planificarea BNB Innovate.
 
+**Specificația completă (TZ):** [docs/TZ.md](docs/TZ.md): roluri, ecrane, reguli de plată, notificări, arhitectură, harta codului, securitate, instalare.
+
 - **Backend:** Go 1.26 (doar biblioteca standard + `pgx`), PostgreSQL
 - **Frontend:** React 19 + TypeScript + Vite, servit de același server Go
 - **Limbi:** română, rusă, engleză
@@ -14,21 +16,14 @@ Aplicație internă pentru proiectele, taskurile și planificarea BNB Innovate.
 | **Azi** | taskurile zilei, întârzierile, proiectele active, câte întrebări și propuneri așteaptă, cât au de plătit clienții |
 | **Planificare** | săptămâna pe zile; tragi taskurile din „Neplanificate” pe o zi; fiecare zi arată încărcarea din 8 ore și se înroșește peste limită |
 | **Proiecte** | client sau partener, țară, unul sau mai multe tipuri (site, aplicație, altceva), termen (opțional), preț, termen de plată, etapă (TZ → Producție → Postare → Testare → Predare → Mentenanță), statut |
-| **Proiect** | taskuri pe etape, contract și TZ ca fișiere, plăți (avans și rest), plăți lunare (API, hosting, mentenanță), discuția cu clientul, linkuri pentru client |
+| **Proiect** | taskuri pe etape, contract și TZ ca fișiere, plăți (avans și rest), plăți lunare (API, hosting, mentenanță), discuția cu clientul, PDF cu banii |
 | **Taskuri** | durată estimată, zi planificată, termen, responsabil, comentarii, fișiere atașate; un task nefăcut până în ziua lui devine „întârziat” |
 | **Clienți / parteneri** | date de contact, tipul (client, partener cu produse comune sau partener care aduce clienți), cine a adus clientul, soldul cu fiecare partener, permisiunea de notificări Telegram |
 | **De răspuns** | propunerile clienților (le aprobi cu durată, zi și responsabil, sau le respingi) și întrebările lor |
 | **Rapoarte** | zi / săptămână / lună: taskuri făcute, timp lucrat, întârzieri, încasări, resturi de plată; se pot printa |
-| **Link client** | fără parolă: progresul, etapa, taskurile, discuția. Tip „Poate propune taskuri” sau „Doar vede progresul” |
+| **Conturi client / partener** | adminul creează o invitație din profil; clientul își alege parola și își vede proiectele, plățile, propune taskuri și pune întrebări; partenerul își vede clienții aduși și banii din înțelegeri |
 
-### Notificări Telegram
-
-Adminii primesc: task nou, task întârziat, propunere de la client, întrebare de la client, plată restantă (o dată pe săptămână) și rezumatul dimineții (la ora 11:00) cu taskurile zilei.
-Clienții cu permisiune primesc: task nou în proiectul lor, schimbarea etapei, răspunsurile voastre.
-
-### Cum se calculează restul de plată
-
-Se adună prețul fix (dacă există) și fiecare plată lunară ajunsă la ziua ei. Plățile primite acoperă întâi obligațiile cele mai vechi. Prima obligație neachitată dă „Următoarea plată”; dacă data ei a trecut, proiectul apare ca restant.
+Detaliile (notificările Telegram, cum se calculează restul de plată, partenerii, întârzierile, PDF-urile) sunt în [docs/TZ.md](docs/TZ.md).
 
 ## Pornire rapidă (Docker)
 
@@ -97,17 +92,21 @@ Botul Telegram și rezumatul de dimineață au nevoie ca serverul să ruleze con
 
 ## Structura
 
+Harta completă a codului e în [docs/TZ.md](docs/TZ.md#81-harta-codului-unde-e-ce); fiecare fișier are la început un comentariu despre ce face.
+
 ```
 backend/
   cmd/server/          pornirea serverului
-  internal/api/        rutele HTTP, validare, link client
-  internal/store/      toate interogările SQL
-  internal/db/         conexiunea și migrările (migrations/*.sql)
-  internal/telegram/   botul, textele RO/RU/EN, rezumatul zilnic
-  internal/auth/       parole (bcrypt), sesiuni, limitarea încercărilor
+  internal/api/        rutele HTTP, câte un fișier pe subiect
+  internal/store/      interogările SQL și regulile de calcul (plăți, întârzieri)
+  internal/db/         conexiunea și migrațiile (migrations/*.sql)
+  internal/telegram/   botul, notificările, mementourile zilnice
+  internal/report/     PDF-ul cu banii
+  internal/format/     cum se scriu sumele și duratele
+  internal/auth/       parole (bcrypt), tokenuri, limitarea încercărilor
   internal/web/        frontendul compilat, inclus în binar
 frontend/src/
-  pages/               ecranele
+  pages/               ecranele (project/ și account/ au folder propriu)
   components/          componente comune
   i18n/                ro.ts, ru.ts, en.ts
   lib/                 API, tipuri, date, formatare
@@ -117,6 +116,6 @@ frontend/src/
 
 - Parole cu bcrypt; sesiuni în cookie `HttpOnly`, `SameSite=Lax`, `Secure` pe HTTPS; în baza de date se păstrează doar hash-ul tokenului.
 - Fiecare cerere care schimbă date cere antetul `X-Requested-With` (protecție CSRF).
-- Limită de încercări la login și pe linkurile clienților.
-- Linkurile clienților au 192 de biți aleatori și pot fi dezactivate oricând.
+- Limită de încercări la login și la scrierile din conturile clienților.
+- Clienții și partenerii au conturi cu parolă; invitațiile expiră în 7 zile și se păstrează doar ca hash.
 - Fișierele descărcate au `Content-Security-Policy: sandbox`.
