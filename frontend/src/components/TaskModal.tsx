@@ -1,3 +1,4 @@
+// The task window: edit every field of a task (incl. separate price), comments and attachments.
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useI18n, type DictKey } from "../i18n";

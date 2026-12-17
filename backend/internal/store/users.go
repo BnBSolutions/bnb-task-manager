@@ -1,5 +1,7 @@
 package store
 
+// Admin users and their sessions and notification settings.
+
 import (
 	"context"
 	"time"

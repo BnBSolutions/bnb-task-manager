@@ -1,5 +1,7 @@
 package store
 
+// Tasks: listing with filters (day, project, late), create and update, day order.
+
 import (
 	"context"
 	"fmt"

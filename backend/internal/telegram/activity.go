@@ -1,5 +1,7 @@
 package telegram
 
+// Activity notices: every change in the app, sent to admins by category, with texts in RO/RU/EN.
+
 import (
 	"context"
 	"fmt"

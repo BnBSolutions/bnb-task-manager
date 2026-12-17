@@ -1,5 +1,7 @@
 package store
 
+// Telegram links (chat ids of users and clients) and the once-only notification log.
+
 import (
 	"context"
 	"time"

@@ -1,3 +1,4 @@
+// Admin profile of a client or partner: details, account and invite, projects, payments, deals, history.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";

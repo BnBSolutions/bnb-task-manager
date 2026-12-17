@@ -1,5 +1,7 @@
 package api
 
+// Projects (create, edit, stage, delete), their detail page data and client payments.
+
 import (
 	"net/http"
 	"strings"
@@ -10,92 +12,6 @@ import (
 )
 
 // ---- clients ----
-
-func (s *Server) handleListClients(w http.ResponseWriter, r *http.Request, u store.User) {
-	out, err := s.store.ListClients(r.Context())
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, out)
-}
-
-func (s *Server) handleGetClient(w http.ResponseWriter, r *http.Request, u store.User) {
-	id, err := pathID(r)
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	c, err := s.store.ClientByID(r.Context(), id)
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, c)
-}
-
-func (s *Server) handleCreateClient(w http.ResponseWriter, r *http.Request, u store.User) {
-	var in store.ClientInput
-	if err := decode(r, &in); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	if err := s.validateClient(r.Context(), in, 0); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	c, err := s.store.CreateClient(r.Context(), in)
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	s.notify.Activity(u, telegram.CatClients, "client_created", telegram.Word(c.Kind), c.Name)
-	writeJSON(w, http.StatusCreated, c)
-}
-
-func (s *Server) handleUpdateClient(w http.ResponseWriter, r *http.Request, u store.User) {
-	id, err := pathID(r)
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	var in store.ClientInput
-	if err := decode(r, &in); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	if err := s.validateClient(r.Context(), in, id); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	if err := s.store.UpdateClient(r.Context(), id, in); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	if c, err := s.store.ClientByID(r.Context(), id); err == nil {
-		s.notify.Activity(u, telegram.CatClients, "client_edited", c.Name)
-	}
-	s.handleGetClient(w, r, store.User{})
-}
-
-func (s *Server) handleDeleteClient(w http.ResponseWriter, r *http.Request, u store.User) {
-	id, err := pathID(r)
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	c, err := s.store.ClientByID(r.Context(), id)
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	if err := s.store.DeleteClient(r.Context(), id); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	s.notify.Activity(u, telegram.CatClients, "client_deleted", c.Name)
-	w.WriteHeader(http.StatusNoContent)
-}
 
 // ---- projects ----
 

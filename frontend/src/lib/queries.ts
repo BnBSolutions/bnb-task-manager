@@ -1,3 +1,4 @@
+// React Query hooks for every API read and the shared task mutations; invalidates after changes.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, qs } from "./api";
 import type {

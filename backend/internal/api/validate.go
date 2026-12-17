@@ -1,5 +1,7 @@
 package api
 
+// Input checks shared by the handlers: enums, dates, required fields, currencies.
+
 import (
 	"regexp"
 	"slices"

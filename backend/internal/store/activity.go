@@ -1,5 +1,7 @@
 package store
 
+// Small lookups that name what a notification is about, read before the thing changes or is deleted.
+
 import "context"
 
 // Subject names the thing a notification is about, read before it changes or goes away.

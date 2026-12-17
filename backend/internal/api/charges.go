@@ -1,5 +1,7 @@
 package api
 
+// Monthly charges on a project (API, hosting...) and marking one month as paid.
+
 import (
 	"fmt"
 	"net/http"

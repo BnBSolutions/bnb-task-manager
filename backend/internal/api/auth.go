@@ -1,5 +1,8 @@
 package api
 
+// Admin login, logout, the current user and their settings (language, notification categories).
+// A login with a client or partner email is passed on to the account login.
+
 import (
 	"context"
 	"errors"

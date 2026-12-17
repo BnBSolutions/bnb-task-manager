@@ -1,5 +1,7 @@
 package store
 
+// Task comments and the project conversation with the client (questions and answers).
+
 import (
 	"context"
 	"time"

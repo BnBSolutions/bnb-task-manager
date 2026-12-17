@@ -1,7 +1,8 @@
 package api
 
+// Partner deals: what a partner and we owe each other (once, monthly or a percentage) and their settlements.
+
 import (
-	"context"
 	"net/http"
 	"strings"
 
@@ -14,33 +15,6 @@ var (
 	dealModes    = []string{"receive", "owe", "percent"}
 	recurrences  = []string{"once", "monthly"}
 )
-
-// validateClient checks the client fields; id is 0 when creating.
-func (s *Server) validateClient(ctx context.Context, in store.ClientInput, id int64) error {
-	if err := firstErr(
-		checkRequired("name", in.Name, id == 0),
-		checkEnum("kind", in.Kind, clientKinds),
-	); err != nil {
-		return err
-	}
-	// null partner_type is fine: the form sends it for clients.
-	if in.PartnerType.Value != nil {
-		if err := checkEnum("partner_type", in.PartnerType, partnerTypes); err != nil {
-			return err
-		}
-	}
-	if in.ReferredBy.Set && in.ReferredBy.Value != nil {
-		ref := *in.ReferredBy.Value
-		if ref == id {
-			return invalid("bad_referred_by", "a client cannot refer itself")
-		}
-		p, err := s.store.ClientByID(ctx, ref)
-		if err != nil || p.Kind != "partner" {
-			return invalid("bad_referred_by", "referred_by must be a partner")
-		}
-	}
-	return nil
-}
 
 // validateDeal checks a deal; current is the stored deal when editing.
 func validateDeal(in *store.DealInput, current *store.Deal) error {

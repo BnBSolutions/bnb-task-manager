@@ -1,3 +1,4 @@
+// Routes: the admin app (sidebar layout), the client/partner account app (/account), invites and the login page.
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Loading, Logo } from "./components/ui";

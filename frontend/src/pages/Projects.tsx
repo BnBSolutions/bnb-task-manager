@@ -1,3 +1,4 @@
+// Project list with stage, progress, deadline (late badge), price and what is still owed.
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ProjectForm } from "../components/ProjectForm";

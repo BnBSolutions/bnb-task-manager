@@ -1,3 +1,4 @@
+// Login for everyone: admins go to the app, clients and partners to their account.
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { ErrorText, Field, Logo } from "../components/ui";

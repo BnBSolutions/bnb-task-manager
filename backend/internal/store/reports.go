@@ -1,5 +1,7 @@
 package store
 
+// The report for a date range: work done, late tasks, debts and open partner deals.
+
 import (
 	"context"
 	"slices"

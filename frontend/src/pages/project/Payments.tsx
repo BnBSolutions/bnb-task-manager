@@ -1,3 +1,4 @@
+// Project money: payments received, extra work (priced tasks), monthly charges and months.
 import { useMutation } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
 import { Months } from "../../components/Months";

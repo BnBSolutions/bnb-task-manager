@@ -1,5 +1,7 @@
 package store
 
+// Clients and partners (one table, kind = client | partner) with their balances.
+
 import (
 	"context"
 	"time"

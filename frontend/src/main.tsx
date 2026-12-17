@@ -1,3 +1,4 @@
+// Entry point: mounts the app with React Query, the router, translations and the signed-in user.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

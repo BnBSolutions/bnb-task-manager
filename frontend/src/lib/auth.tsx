@@ -1,3 +1,4 @@
+// The signed-in admin user, loaded from /api/auth/me and shared through context.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { api, ApiError } from "./api";

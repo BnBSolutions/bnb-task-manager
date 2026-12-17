@@ -1,3 +1,4 @@
+// What needs an answer: client task proposals (approve with time, day, price) and client questions.
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";

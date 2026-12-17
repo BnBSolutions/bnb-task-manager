@@ -1,3 +1,4 @@
+// Settings: language, Telegram connection and which notification categories to get; team users.
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { ErrorText, Field, Loading, Modal, useToast } from "../components/ui";

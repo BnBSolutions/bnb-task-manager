@@ -1,5 +1,7 @@
 package store
 
+// Files stored as bytea, linked to a project and optionally a task.
+
 import (
 	"context"
 	"time"

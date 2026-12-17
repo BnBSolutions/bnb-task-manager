@@ -1,3 +1,4 @@
+// Accepting an invite (choosing a password) and the notice for old passwordless links.
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";

@@ -1,3 +1,4 @@
+// Clients and partners list with balances, and the form to add or edit one.
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { DealsTable } from "../components/Partners";
 import { useState } from "react";

@@ -1,3 +1,4 @@
+// Project page: header stats and the tabs (tasks by stage, files, payments, partners, conversation).
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";

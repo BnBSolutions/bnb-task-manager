@@ -1,3 +1,4 @@
+// Partner deals on a project (revenue split, amounts to receive or pay) and the deal card with its settlements.
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";

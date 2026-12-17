@@ -1,5 +1,9 @@
 package store
 
+// Billing rules: what a project's client owes and when. The one-time price, monthly charges (one
+// obligation per month) and priced tasks (extra work, owed once done) are paid oldest first;
+// a payment tied to a month pays that month. See applyBilling.
+
 import (
 	"context"
 	"sort"

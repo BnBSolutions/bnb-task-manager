@@ -1,3 +1,4 @@
+// Account home: the client's projects, or for a partner their clients, projects and money.
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { useDealTerms } from "../../components/Partners";

@@ -1,3 +1,4 @@
+// Small shared UI pieces: fields, badges, progress bar, stage stepper, modal, estimate input.
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useI18n, type DictKey } from "../i18n";
 import { ApiError } from "../lib/api";

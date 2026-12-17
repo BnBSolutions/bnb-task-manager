@@ -1,3 +1,4 @@
+// One project as the client sees it: stages, payments, tasks, proposing a task, conversation.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";

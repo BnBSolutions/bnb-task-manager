@@ -1,5 +1,7 @@
 package api
 
+// Read-only pages: the dashboard (today), planning by day, the inbox (proposals, questions) and reports.
+
 import (
 	"net/http"
 	"time"
@@ -125,36 +127,6 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request, u store.Us
 }
 
 // ---- telegram ----
-
-func (s *Server) handleTelegramLinkMe(w http.ResponseWriter, r *http.Request, u store.User) {
-	if !s.notify.Enabled() || s.notify.BotUsername() == "" {
-		s.fail(w, r, invalid("telegram_off", "the Telegram bot is not configured"))
-		return
-	}
-	url, err := s.notify.LinkURL(r.Context(), &u.ID, nil)
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]string{"url": url})
-}
-
-func (s *Server) handleTelegramUnlinkMe(w http.ResponseWriter, r *http.Request, u store.User) {
-	if err := s.store.UnlinkUserTelegram(r.Context(), u.ID); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
-
-func (s *Server) handleTelegramLinkClient(w http.ResponseWriter, r *http.Request, u store.User) {
-	id, err := pathID(r)
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	s.clientTelegramLink(w, r, id)
-}
 
 func (s *Server) clientTelegramLink(w http.ResponseWriter, r *http.Request, clientID int64) {
 	if !s.notify.Enabled() || s.notify.BotUsername() == "" {

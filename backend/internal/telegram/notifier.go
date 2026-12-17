@@ -1,5 +1,7 @@
 package telegram
 
+// The notifier: long polling for /start links, who gets which message, and sending in each reader's language.
+
 import (
 	"context"
 	"errors"

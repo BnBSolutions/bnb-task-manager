@@ -1,3 +1,4 @@
+// Money, dates and durations as text in the reader's locale.
 import { fromISO } from "./dates";
 
 export function fmtMinutes(m: number, h = "h", min = "m"): string {

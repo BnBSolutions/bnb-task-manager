@@ -1,3 +1,4 @@
+// The form to create or edit a project (client, types, deadline, price, payment due).
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";

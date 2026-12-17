@@ -1,3 +1,4 @@
+// Reports for a day/week/month: work done, late tasks, debts, partner deals; money PDFs.
 import { useState } from "react";
 import { DealsTable } from "../components/Partners";
 import { Link } from "react-router-dom";

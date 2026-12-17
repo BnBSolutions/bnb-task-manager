@@ -1,3 +1,4 @@
+// One task line in lists: done tick, badges (late, price, status), day, assignee, estimate.
 import { useI18n } from "../i18n";
 import { fmtDate, fmtMoney } from "../lib/format";
 import { useUpdateTask } from "../lib/queries";

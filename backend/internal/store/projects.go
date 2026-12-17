@@ -1,5 +1,7 @@
 package store
 
+// Projects with their computed progress, late flag and money, plus client payments.
+
 import (
 	"context"
 	"time"

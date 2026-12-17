@@ -1,3 +1,4 @@
+// Language provider: t(key, vars) and the current locale; the choice is kept in localStorage.
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { en } from "./en";
 import { ro, type DictKey } from "./ro";

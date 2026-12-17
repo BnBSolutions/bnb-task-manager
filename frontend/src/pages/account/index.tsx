@@ -1,3 +1,4 @@
+// The client/partner account app: top bar and its routes.
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { Loading, Logo } from "../../components/ui";

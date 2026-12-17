@@ -1,5 +1,7 @@
 package telegram
 
+// The daily run (at the morning hour): summary, late tasks, project deadlines and overdue payments.
+
 import (
 	"context"
 	"fmt"

@@ -1,3 +1,4 @@
+// Week planning: drag tasks between days, with the daily capacity (8h) per person.
 import {
   DndContext,
   DragOverlay,

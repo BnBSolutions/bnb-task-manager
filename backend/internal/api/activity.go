@@ -1,5 +1,7 @@
 package api
 
+// Helpers that turn a change into Telegram activity notices (what changed on a task, deal terms in words).
+
 import (
 	"strings"
 

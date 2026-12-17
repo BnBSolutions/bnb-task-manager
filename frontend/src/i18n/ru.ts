@@ -1,3 +1,4 @@
+// Russian texts; must have the same keys as ro.ts.
 import type { Dict } from "./ro";
 
 export const ru: Dict = {

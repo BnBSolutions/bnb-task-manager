@@ -1,5 +1,7 @@
 package api
 
+// Uploading, downloading and deleting files (contract, TZ, attachments) stored in PostgreSQL.
+
 import (
 	"errors"
 	"fmt"

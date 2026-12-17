@@ -1,5 +1,9 @@
 package api
 
+// Client and partner accounts (their own side): login cookie, invite acceptance, the account's home,
+// project pages, proposals, questions, files and Telegram link. Clients see only their own projects;
+// partners also see the projects of clients they brought, without money.
+
 import (
 	"context"
 	"errors"

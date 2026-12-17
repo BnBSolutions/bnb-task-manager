@@ -1,3 +1,4 @@
+// The account's own profile: contact details, password, Telegram notifications.
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ErrorText, Field } from "../../components/ui";

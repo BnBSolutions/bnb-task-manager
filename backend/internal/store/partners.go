@@ -1,5 +1,7 @@
 package store
 
+// Partner deals and settlements: amounts due, monthly months and balances per partner.
+
 import (
 	"context"
 	"math"

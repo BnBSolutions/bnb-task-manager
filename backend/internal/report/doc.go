@@ -1,5 +1,7 @@
 package report
 
+// PDF layout: the <BNB> innovate header, sections, tables, page footer and date formats.
+
 import (
 	_ "embed"
 	"fmt"

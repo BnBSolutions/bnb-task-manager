@@ -1,5 +1,7 @@
 package store
 
+// Client and partner accounts: invites, passwords, sessions, and which projects an account may see.
+
 import (
 	"context"
 	"errors"

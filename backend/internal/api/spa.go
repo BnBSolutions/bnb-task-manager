@@ -1,5 +1,7 @@
 package api
 
+// Serves the built React app for every non-API path.
+
 import (
 	"io/fs"
 	"net/http"

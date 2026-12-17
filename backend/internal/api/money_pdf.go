@@ -1,5 +1,7 @@
 package api
 
+// The money records PDF: one project, or the whole company for a period (see package report).
+
 import (
 	"bytes"
 	"context"

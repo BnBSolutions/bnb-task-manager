@@ -1,3 +1,4 @@
+// Every deal with one partner on its profile page, and the form to add one (once or monthly, with or without a project).
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useI18n } from "../i18n";

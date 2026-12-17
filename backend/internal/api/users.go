@@ -1,5 +1,7 @@
 package api
 
+// Admin users (the team): list, add, edit, remove.
+
 import (
 	"net/http"
 	"net/mail"
