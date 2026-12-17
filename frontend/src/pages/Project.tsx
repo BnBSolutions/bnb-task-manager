@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { FileList, UploadButton } from "../components/Files";
 import { ProjectForm } from "../components/ProjectForm";
@@ -9,6 +9,7 @@ import { CopyButton, Empty, ErrorText, Field, Loading, ProgressBar, StageStepper
 import { useI18n, type DictKey } from "../i18n";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { fromISO } from "../lib/dates";
 import { fmtDate, fmtDateTime, fmtMoney, parseMoney } from "../lib/format";
 import { keys, useInvalidateWork, useProject, useSettings } from "../lib/queries";
 import { STAGES, type ProjectDetail, type Stage } from "../lib/types";
@@ -352,6 +353,11 @@ function ChargesCard({ detail }: { detail: ProjectDetail }) {
     onSuccess: invalidate,
   });
   const del = useMutation({ mutationFn: (id: number) => api.del(`/api/charges/${id}`), onSuccess: invalidate });
+  const pay = useMutation({
+    mutationFn: ({ charge, period }: { charge: number; period: string }) => api.post(`/api/charges/${charge}/pay`, { period }),
+    onSuccess: invalidate,
+  });
+  const unpay = useMutation({ mutationFn: (paymentId: number) => api.del(`/api/payments/${paymentId}`), onSuccess: invalidate });
   return (
     <div className="card" style={{ marginTop: 16 }}>
       <div className="card-head">
@@ -372,8 +378,10 @@ function ChargesCard({ detail }: { detail: ProjectDetail }) {
           <tbody>
             {detail.charges.map((c) => {
               const ended = c.end_date !== null && c.end_date < today;
+              const months = detail.months.filter((m) => m.charge_id === c.id).reverse();
               return (
-                <tr key={c.id} style={ended ? { opacity: 0.55 } : undefined}>
+                <Fragment key={c.id}>
+                <tr style={ended ? { opacity: 0.55 } : undefined}>
                   <td className="strong">{c.name}</td>
                   <td className="num strong nowrap">
                     {fmtMoney(c.amount_cents, p.currency, locale)}
@@ -397,6 +405,32 @@ function ChargesCard({ detail }: { detail: ProjectDetail }) {
                     </button>
                   </td>
                 </tr>
+                {months.length > 0 && (
+                  <tr>
+                    <td colSpan={4} style={{ paddingTop: 0 }}>
+                      <div className="months">
+                        {months.map((m) => (
+                          <div key={m.period} className={`month${m.paid ? " paid" : m.upcoming ? " upcoming" : " due"}`}>
+                            <div className="mname">{fromISO(m.period).toLocaleDateString(locale, { month: "long", year: "numeric" })}</div>
+                            <div className="mstate">{m.paid ? `✓ ${t("paidLabel")}` : m.upcoming ? fmtDate(m.period, locale, { day: "numeric", month: "short" }) : t("unpaid")}</div>
+                            {m.payment_id !== null ? (
+                              <button className="btn sm ghost" onClick={() => unpay.mutate(m.payment_id!)} disabled={unpay.isPending}>
+                                {t("undo")}
+                              </button>
+                            ) : (
+                              !m.paid && (
+                                <button className="btn sm primary" onClick={() => pay.mutate({ charge: c.id, period: m.period })} disabled={pay.isPending}>
+                                  {t("markPaid")}
+                                </button>
+                              )
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               );
             })}
           </tbody>
@@ -435,7 +469,7 @@ function ChargesCard({ detail }: { detail: ProjectDetail }) {
           {t("add")}
         </button>
       </form>
-      <ErrorText error={add.error ?? stop.error} />
+      <ErrorText error={add.error ?? stop.error ?? pay.error ?? unpay.error} />
     </div>
   );
 }

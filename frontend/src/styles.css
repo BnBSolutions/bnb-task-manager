@@ -218,6 +218,16 @@ textarea.input { height: auto; min-height: 84px; padding: 9px 11px; resize: vert
 .side-col .col { min-height: 140px; }
 .side-col .col-body { max-height: 46vh; overflow-y: auto; }
 
+.months { display: flex; gap: 6px; flex-wrap: wrap; }
+.month { border: 1px solid var(--line-2); border-radius: 8px; padding: 7px 9px; min-width: 128px; display: flex; flex-direction: column; gap: 4px; }
+.month .mname { font-size: 12.5px; font-weight: 650; text-transform: capitalize; }
+.month .mstate { font-size: 11.5px; font-weight: 600; }
+.month.paid { background: var(--green-bg); border-color: transparent; }
+.month.paid .mstate { color: var(--green); }
+.month.due { border-color: var(--red); }
+.month.due .mstate { color: var(--red); }
+.month.upcoming .mstate { color: var(--muted); }
+
 /* ---------- modal ---------- */
 .backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.38); display: grid; place-items: start center; padding: 6vh 16px; z-index: 50; overflow-y: auto; animation: fade 0.12s; }
 .modal { background: var(--surface); border-radius: 14px; width: min(640px, 100%); box-shadow: var(--shadow-lg); animation: pop 0.14s ease-out; }

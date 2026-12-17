@@ -1,7 +1,7 @@
 // Types mirror the JSON of the Go API (backend/internal/store and api).
 
-export type Stage = "tz" | "production" | "deploy" | "testing" | "handover";
-export const STAGES: Stage[] = ["tz", "production", "deploy", "testing", "handover"];
+export type Stage = "tz" | "production" | "deploy" | "testing" | "handover" | "maintenance";
+export const STAGES: Stage[] = ["tz", "production", "deploy", "testing", "handover", "maintenance"];
 export type TaskStatus = "proposed" | "todo" | "in_progress" | "done" | "rejected";
 export type ProjectStatus = "active" | "paused" | "done";
 export type ProjectKind = "site" | "app" | "other";
@@ -111,6 +111,16 @@ export interface MonthlyCharge {
   end_date: string | null;
 }
 
+export interface ChargeMonth {
+  charge_id: number;
+  period: string;
+  amount_cents: number;
+  paid_cents: number;
+  paid: boolean;
+  upcoming: boolean;
+  payment_id: number | null;
+}
+
 export interface ShareLink {
   id: number;
   project_id: number;
@@ -153,6 +163,7 @@ export interface ProjectDetail {
   tasks: Task[];
   payments: Payment[];
   charges: MonthlyCharge[];
+  months: ChargeMonth[];
   shares: ShareLink[];
   files: FileInfo[];
   messages: Message[];

@@ -118,6 +118,8 @@ func TestFullFlow(t *testing.T) {
 	}
 	c.do("POST", "/api/projects", map[string]any{"name": "x", "stage": "nope"}, 400, nil)
 	c.do("POST", "/api/projects", map[string]any{"name": "x", "kinds": []string{}}, 400, nil)
+	c.do("PATCH", fmt_("/api/projects/%d", p.ID), map[string]any{"stage": "maintenance"}, 200, nil)
+	c.do("PATCH", fmt_("/api/projects/%d", p.ID), map[string]any{"stage": "tz"}, 200, nil)
 	c.do("PATCH", fmt_("/api/projects/%d", p.ID), map[string]any{"kinds": []string{"bogus"}}, 400, nil)
 	c.do("POST", fmt_("/api/projects/%d/payments", p.ID), map[string]any{"kind": "advance", "amount_cents": 40000}, 201, nil)
 
@@ -187,10 +189,20 @@ func TestFullFlow(t *testing.T) {
 		"start_date": start, "billing_day": 1}, 201, nil)
 	c.do("POST", fmt_("/api/projects/%d/charges", m.ID), map[string]any{"name": "x", "amount_cents": 1,
 		"start_date": start, "billing_day": 40}, 400, nil)
-	c.do("POST", fmt_("/api/projects/%d/payments", m.ID), map[string]any{"amount_cents": 20000}, 201, nil)
 	var md api.ProjectDetail
 	c.do("GET", fmt_("/api/projects/%d", m.ID), nil, 200, &md)
+	if len(md.Months) != 4 || md.Months[0].Paid {
+		t.Fatalf("months: %+v", md.Months)
+	}
+	chargeID := md.Months[0].ChargeID
+	c.do("POST", fmt_("/api/charges/%d/pay", chargeID), map[string]any{"period": md.Months[1].Period}, 201, nil)
+	c.do("POST", fmt_("/api/charges/%d/pay", chargeID), map[string]any{"period": md.Months[1].Period}, 400, nil)
+	c.do("POST", fmt_("/api/charges/%d/pay", chargeID), map[string]any{"period": "2001-01-01"}, 400, nil)
+	c.do("GET", fmt_("/api/projects/%d", m.ID), nil, 200, &md)
 	m = md.Project
+	if !md.Months[1].Paid || md.Months[0].Paid || md.Months[1].PaymentID == nil {
+		t.Fatalf("month not marked paid: %+v", md.Months)
+	}
 	if m.Deadline != nil || len(md.Charges) != 1 || m.BilledCents != 60000 || m.RemainingCents != 40000 || !m.Overdue || m.MonthlyCents != 20000 {
 		t.Fatalf("monthly billing wrong: %+v", m)
 	}

@@ -34,62 +34,86 @@ func MonthlyDates(start time.Time, billingDay int, until time.Time) []time.Time 
 	return out
 }
 
-type obligation struct {
-	due    string // "" = no due date
-	amount int64
+// ChargeMonth is one billing month of a monthly charge and whether it is paid.
+type ChargeMonth struct {
+	ChargeID    int64  `json:"charge_id"`
+	Period      string `json:"period"` // the billing date
+	AmountCents int64  `json:"amount_cents"`
+	PaidCents   int64  `json:"paid_cents"`
+	Paid        bool   `json:"paid"`
+	Upcoming    bool   `json:"upcoming"` // billing date not reached yet
+	PaymentID   *int64 `json:"payment_id"`
 }
 
-// applyBilling computes what the client owes.
+// PeriodPayment is the money recorded for one month of one charge.
+type PeriodPayment struct {
+	ChargeID  int64
+	Period    string
+	Cents     int64
+	PaymentID int64
+}
+
+type periodKey struct {
+	charge int64
+	period string
+}
+
+type obligation struct {
+	due      string // "" = no due date
+	amount   int64
+	chargeID int64 // 0 = the one-time price
+	upcoming bool
+	covered  int64
+}
+
+// applyBilling computes what the client owes and returns every billing month.
 //
 // Obligations are the one-time price (due on payment_due) and every monthly
-// charge whose billing date has come. Payments cover the oldest obligations
-// first; the first one not fully covered gives next_due, and the client is
-// late once that date has passed. The next upcoming monthly date is shown as
-// next_due when everything billed so far is paid.
-func (p *Project) applyBilling(today string, charges []MonthlyCharge) {
+// charge whose billing date has come. A payment tied to a month pays that
+// month; other payments cover the oldest obligations first. The first
+// obligation not fully covered gives next_due, and the client is late once
+// that date has passed. The next upcoming month is also listed, so it can be
+// paid in advance.
+func (p *Project) applyBilling(today string, charges []MonthlyCharge, periods []PeriodPayment) []ChargeMonth {
 	now, err := time.Parse(time.DateOnly, today)
 	if err != nil {
-		return
+		return nil
 	}
+	tied := map[periodKey]PeriodPayment{}
+	var tiedTotal int64
+	for _, pp := range periods {
+		tied[periodKey{pp.ChargeID, pp.Period}] = pp
+		tiedTotal += pp.Cents
+	}
+
 	var obs []obligation
 	if p.PriceCents > 0 {
 		due := ""
 		if p.PaymentDue != nil {
 			due = *p.PaymentDue
 		}
-		obs = append(obs, obligation{due, p.PriceCents})
+		obs = append(obs, obligation{due: due, amount: p.PriceCents})
 	}
-	var upcoming string
 	p.MonthlyCents = 0
 	for _, c := range charges {
 		start, err := time.Parse(time.DateOnly, c.StartDate)
 		if err != nil {
 			continue
 		}
-		until := now
-		if c.EndDate != nil {
-			if end, err := time.Parse(time.DateOnly, *c.EndDate); err == nil && end.Before(until) {
-				until = end
-			}
-		}
+		until := now.AddDate(0, 1, 0) // one month ahead, for the upcoming month
 		for _, d := range MonthlyDates(start, c.BillingDay, until) {
-			obs = append(obs, obligation{d.Format(time.DateOnly), c.AmountCents})
+			ds := d.Format(time.DateOnly)
+			if c.EndDate != nil && ds > *c.EndDate {
+				break
+			}
+			upcoming := ds > today
+			obs = append(obs, obligation{due: ds, amount: c.AmountCents, chargeID: c.ID, upcoming: upcoming})
+			if upcoming {
+				break
+			}
 		}
-		running := !start.After(now) && (c.EndDate == nil || *c.EndDate >= today)
-		if running || start.After(now) {
-			if running {
-				p.MonthlyCents += c.AmountCents
-			}
-			next := MonthlyDates(start, c.BillingDay, now.AddDate(0, 1, 0))
-			for _, d := range next {
-				ds := d.Format(time.DateOnly)
-				if ds > today && (c.EndDate == nil || ds <= *c.EndDate) {
-					if upcoming == "" || ds < upcoming {
-						upcoming = ds
-					}
-					break
-				}
-			}
+		if !start.After(now) && (c.EndDate == nil || *c.EndDate >= today) {
+			p.MonthlyCents += c.AmountCents
 		}
 	}
 	// Dated obligations by date; an undated price goes last.
@@ -100,28 +124,65 @@ func (p *Project) applyBilling(today string, charges []MonthlyCharge) {
 		}
 		return a < b
 	})
-	p.BilledCents = 0
-	for _, o := range obs {
-		p.BilledCents += o.amount
+
+	// Tied payments first, then the free money from the oldest obligation on.
+	for i := range obs {
+		if obs[i].chargeID != 0 {
+			if pp, ok := tied[periodKey{obs[i].chargeID, obs[i].due}]; ok {
+				obs[i].covered = min(pp.Cents, obs[i].amount)
+			}
+		}
 	}
-	p.RemainingCents = max(p.BilledCents-p.PaidCents, 0)
-	p.NextDue, p.Overdue = nil, false
-	left := p.PaidCents
-	for _, o := range obs {
-		if left >= o.amount {
-			left -= o.amount
+	free := p.PaidCents - tiedTotal
+	for i := range obs {
+		if obs[i].upcoming {
 			continue
 		}
-		if o.due != "" {
+		take := min(free, obs[i].amount-obs[i].covered)
+		if take > 0 {
+			obs[i].covered += take
+			free -= take
+		}
+	}
+
+	p.BilledCents, p.NextDue, p.Overdue = 0, nil, false
+	var upcomingDue string
+	months := []ChargeMonth{}
+	for _, o := range obs {
+		if o.chargeID != 0 {
+			m := ChargeMonth{ChargeID: o.chargeID, Period: o.due, AmountCents: o.amount, PaidCents: o.covered,
+				Paid: o.covered >= o.amount, Upcoming: o.upcoming}
+			if pp, ok := tied[periodKey{o.chargeID, o.due}]; ok {
+				id := pp.PaymentID
+				m.PaymentID = &id
+			}
+			months = append(months, m)
+		}
+		if o.upcoming {
+			if o.covered < o.amount && (upcomingDue == "" || o.due < upcomingDue) {
+				upcomingDue = o.due
+			}
+			continue
+		}
+		p.BilledCents += o.amount
+		if p.NextDue == nil && o.covered < o.amount && o.due != "" {
 			due := o.due
 			p.NextDue = &due
 			p.Overdue = due < today
 		}
-		return
 	}
-	if upcoming != "" {
-		p.NextDue = &upcoming
+	// Remaining counts only money that actually covers billed obligations.
+	var coveredBilled int64
+	for _, o := range obs {
+		if !o.upcoming {
+			coveredBilled += o.covered
+		}
 	}
+	p.RemainingCents = p.BilledCents - coveredBilled
+	if p.NextDue == nil && upcomingDue != "" {
+		p.NextDue = &upcomingDue
+	}
+	return months
 }
 
 // chargesByProject loads monthly charges grouped by project (projectID 0 = all).
@@ -188,4 +249,50 @@ func (s *Store) UpdateCharge(ctx context.Context, id int64, in ChargeInput) erro
 // DeleteCharge removes a monthly charge.
 func (s *Store) DeleteCharge(ctx context.Context, id int64) error {
 	return execOne(ctx, s.pool, `DELETE FROM monthly_charges WHERE id = $1`, id)
+}
+
+// periodPayments loads month-tied payments grouped by project (projectID 0 = all).
+func (s *Store) periodPayments(ctx context.Context, projectID int64) (map[int64][]PeriodPayment, error) {
+	rows, err := s.pool.Query(ctx, `SELECT project_id, charge_id, to_char(period, 'YYYY-MM-DD'), amount_cents, id
+		FROM payments WHERE charge_id IS NOT NULL AND ($1 = 0 OR project_id = $1)`, projectID)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	defer rows.Close()
+	out := map[int64][]PeriodPayment{}
+	for rows.Next() {
+		var pid int64
+		var pp PeriodPayment
+		if err := rows.Scan(&pid, &pp.ChargeID, &pp.Period, &pp.Cents, &pp.PaymentID); err != nil {
+			return nil, err
+		}
+		out[pid] = append(out[pid], pp)
+	}
+	return out, rows.Err()
+}
+
+// ChargeMonths returns every billing month of a project's monthly charges.
+func (s *Store) ChargeMonths(ctx context.Context, today string, projectID int64) ([]ChargeMonth, error) {
+	p, err := scanProject(s.pool.QueryRow(ctx, projectSelect+` WHERE p.id = $2`, today, projectID))
+	if err != nil {
+		return nil, err
+	}
+	charges, err := s.chargesByProject(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	periods, err := s.periodPayments(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	return p.applyBilling(today, charges[projectID], periods[projectID]), nil
+}
+
+// ChargeByID loads one monthly charge.
+func (s *Store) ChargeByID(ctx context.Context, id int64) (MonthlyCharge, error) {
+	var c MonthlyCharge
+	err := s.pool.QueryRow(ctx, `SELECT id, project_id, name, amount_cents, billing_day,
+			to_char(start_date, 'YYYY-MM-DD'), to_char(end_date, 'YYYY-MM-DD')
+		FROM monthly_charges WHERE id = $1`, id).Scan(&c.ID, &c.ProjectID, &c.Name, &c.AmountCents, &c.BillingDay, &c.StartDate, &c.EndDate)
+	return c, mapErr(err)
 }

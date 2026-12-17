@@ -13,7 +13,7 @@ Aplicație internă pentru proiectele, taskurile și planificarea BNB Innovate.
 | --- | --- |
 | **Azi** | taskurile zilei, întârzierile, proiectele active, câte întrebări și propuneri așteaptă, cât au de plătit clienții |
 | **Planificare** | săptămâna pe zile; tragi taskurile din „Neplanificate” pe o zi; fiecare zi arată încărcarea din 8 ore și se înroșește peste limită |
-| **Proiecte** | client sau partener, țară, unul sau mai multe tipuri (site, aplicație, altceva), termen (opțional), preț, termen de plată, etapă (TZ → Producție → Postare → Testare → Predare), statut |
+| **Proiecte** | client sau partener, țară, unul sau mai multe tipuri (site, aplicație, altceva), termen (opțional), preț, termen de plată, etapă (TZ → Producție → Postare → Testare → Predare → Mentenanță), statut |
 | **Proiect** | taskuri pe etape, contract și TZ ca fișiere, plăți (avans și rest), plăți lunare (API, hosting, mentenanță), discuția cu clientul, linkuri pentru client |
 | **Taskuri** | durată estimată, zi planificată, termen, responsabil, comentarii, fișiere atașate; un task nefăcut până în ziua lui devine „întârziat” |
 | **Clienți / parteneri** | date de contact, tipul (client sau partener) și permisiunea de notificări Telegram |

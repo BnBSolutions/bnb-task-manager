@@ -60,9 +60,9 @@ var texts = map[string]map[string]string{
 }
 
 var stageNames = map[string]map[string]string{
-	"ro": {"tz": "TZ (specificație)", "production": "Producție", "deploy": "Postare", "testing": "Testare", "handover": "Predare"},
-	"ru": {"tz": "ТЗ", "production": "Разработка", "deploy": "Публикация", "testing": "Тестирование", "handover": "Сдача"},
-	"en": {"tz": "Specification", "production": "Production", "deploy": "Deploy", "testing": "Testing", "handover": "Handover"},
+	"ro": {"tz": "TZ (specificație)", "production": "Producție", "deploy": "Postare", "testing": "Testare", "handover": "Predare", "maintenance": "Mentenanță"},
+	"ru": {"tz": "ТЗ", "production": "Разработка", "deploy": "Публикация", "testing": "Тестирование", "handover": "Сдача", "maintenance": "Поддержка"},
+	"en": {"tz": "Specification", "production": "Production", "deploy": "Deploy", "testing": "Testing", "handover": "Handover", "maintenance": "Maintenance"},
 }
 
 func text(lang, key string) string {

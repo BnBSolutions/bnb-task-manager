@@ -90,6 +90,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	admin("POST /api/projects/{id}/charges", s.handleCreateCharge)
 	admin("PATCH /api/charges/{id}", s.handleUpdateCharge)
 	admin("DELETE /api/charges/{id}", s.handleDeleteCharge)
+	admin("POST /api/charges/{id}/pay", s.handlePayChargeMonth)
 	admin("POST /api/projects/{id}/shares", s.handleCreateShare)
 	admin("DELETE /api/shares/{id}", s.handleRevokeShare)
 	admin("POST /api/projects/{id}/messages", s.handleCreateProjectMessage)

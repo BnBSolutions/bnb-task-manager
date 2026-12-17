@@ -8,7 +8,7 @@ import (
 )
 
 // Stages in the order a project goes through them.
-var Stages = []string{"tz", "production", "deploy", "testing", "handover"}
+var Stages = []string{"tz", "production", "deploy", "testing", "handover", "maintenance"}
 
 // Project is a site or app built for a client, with computed progress and money totals.
 type Project struct {
@@ -113,8 +113,12 @@ func (s *Store) ListProjects(ctx context.Context, today, status string) ([]Proje
 	if err != nil {
 		return nil, err
 	}
+	periods, err := s.periodPayments(ctx, 0)
+	if err != nil {
+		return nil, err
+	}
 	for i := range out {
-		out[i].applyBilling(today, charges[out[i].ID])
+		out[i].applyBilling(today, charges[out[i].ID], periods[out[i].ID])
 	}
 	return out, nil
 }
@@ -129,7 +133,11 @@ func (s *Store) ProjectByID(ctx context.Context, today string, id int64) (Projec
 	if err != nil {
 		return p, err
 	}
-	p.applyBilling(today, charges[id])
+	periods, err := s.periodPayments(ctx, id)
+	if err != nil {
+		return p, err
+	}
+	p.applyBilling(today, charges[id], periods[id])
 	return p, nil
 }
 
@@ -205,29 +213,32 @@ type Payment struct {
 	Kind        string    `json:"kind"`
 	AmountCents int64     `json:"amount_cents"`
 	PaidOn      string    `json:"paid_on"`
+	ChargeID    *int64    `json:"charge_id"`
+	Period      *string   `json:"period"`
 	Note        string    `json:"note"`
 	CreatedAt   time.Time `json:"created_at"`
 }
 
 // ListPayments returns a project's payments, newest first.
 func (s *Store) ListPayments(ctx context.Context, projectID int64) ([]Payment, error) {
-	rows, err := s.pool.Query(ctx, `SELECT id, project_id, kind, amount_cents, to_char(paid_on, 'YYYY-MM-DD'), note, created_at
+	rows, err := s.pool.Query(ctx, `SELECT id, project_id, kind, amount_cents, to_char(paid_on, 'YYYY-MM-DD'), note, created_at,
+			charge_id, to_char(period, 'YYYY-MM-DD')
 		FROM payments WHERE project_id = $1 ORDER BY paid_on DESC, id DESC`, projectID)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Payment, error) {
 		var p Payment
-		err := r.Scan(&p.ID, &p.ProjectID, &p.Kind, &p.AmountCents, &p.PaidOn, &p.Note, &p.CreatedAt)
+		err := r.Scan(&p.ID, &p.ProjectID, &p.Kind, &p.AmountCents, &p.PaidOn, &p.Note, &p.CreatedAt, &p.ChargeID, &p.Period)
 		return p, err
 	})
 }
 
 // CreatePayment records a payment.
 func (s *Store) CreatePayment(ctx context.Context, p Payment) (Payment, error) {
-	err := s.pool.QueryRow(ctx, `INSERT INTO payments (project_id, kind, amount_cents, paid_on, note)
-		VALUES ($1, $2, $3, $4::date, $5) RETURNING id, to_char(paid_on, 'YYYY-MM-DD'), created_at`,
-		p.ProjectID, p.Kind, p.AmountCents, p.PaidOn, p.Note).Scan(&p.ID, &p.PaidOn, &p.CreatedAt)
+	err := s.pool.QueryRow(ctx, `INSERT INTO payments (project_id, kind, amount_cents, paid_on, note, charge_id, period)
+		VALUES ($1, $2, $3, $4::date, $5, $6, $7::date) RETURNING id, to_char(paid_on, 'YYYY-MM-DD'), created_at`,
+		p.ProjectID, p.Kind, p.AmountCents, p.PaidOn, p.Note, p.ChargeID, p.Period).Scan(&p.ID, &p.PaidOn, &p.CreatedAt)
 	return p, mapErr(err)
 }
 

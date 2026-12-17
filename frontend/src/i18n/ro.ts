@@ -48,6 +48,7 @@ export const ro = {
   stage_deploy: "Postare",
   stage_testing: "Testare",
   stage_handover: "Predare",
+  stage_maintenance: "Mentenanță",
   status_proposed: "Propus",
   status_todo: "De făcut",
   status_in_progress: "În lucru",
@@ -258,6 +259,10 @@ export const ro = {
   noCharges: "Nicio plată lunară.",
   monthlyTotal: "Total pe lună",
   stopped: "Oprită",
+  markPaid: "Achitat",
+  unpaid: "Neachitat",
+  paidLabel: "Achitat",
+  undo: "Anulează",
   nextPayment: "Următoarea plată",
 
   // portal

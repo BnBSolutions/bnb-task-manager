@@ -104,6 +104,7 @@ type ProjectDetail struct {
 	Tasks    []store.Task          `json:"tasks"`
 	Payments []store.Payment       `json:"payments"`
 	Charges  []store.MonthlyCharge `json:"charges"`
+	Months   []store.ChargeMonth   `json:"months"`
 	Shares   []store.ShareLink     `json:"shares"`
 	Files    []store.File          `json:"files"`
 	Messages []store.Message       `json:"messages"`
@@ -124,6 +125,9 @@ func (s *Server) handleGetProject(w http.ResponseWriter, r *http.Request, _ stor
 	if d.Tasks, err = s.store.ListTasks(ctx, today, store.TaskFilter{ProjectID: id}); err == nil {
 		if d.Payments, err = s.store.ListPayments(ctx, id); err == nil {
 			d.Charges, err = s.store.ListCharges(ctx, id)
+		}
+		if err == nil {
+			d.Months, err = s.store.ChargeMonths(ctx, today, id)
 		}
 		if err == nil {
 			if d.Shares, err = s.store.ListShareLinks(ctx, id); err == nil {
