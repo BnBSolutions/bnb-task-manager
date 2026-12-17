@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/BnBSolutions/bnb-task-manager/backend/internal/format"
 	"github.com/BnBSolutions/bnb-task-manager/backend/internal/store"
 )
 
@@ -121,7 +122,7 @@ func (n *Notifier) sendMorning(ctx context.Context, today string) {
 	}
 	n.fanOut(ctx, n.admins(ctx, 0, CatReminders), func(l string) string {
 		var b strings.Builder
-		fmt.Fprintf(&b, text(l, "morning_head"), today, len(tasks), FormatMinutes(minutes))
+		fmt.Fprintf(&b, text(l, "morning_head"), today, len(tasks), format.Minutes(minutes))
 		b.WriteString("\n")
 		if len(tasks) == 0 {
 			b.WriteString("\n" + text(l, "morning_none"))
@@ -129,7 +130,7 @@ func (n *Notifier) sendMorning(ctx context.Context, today string) {
 		for _, t := range tasks {
 			fmt.Fprintf(&b, "\n• %s — %s", esc(t.ProjectName), esc(t.Title))
 			if t.EstimateMinutes > 0 {
-				fmt.Fprintf(&b, " (%s)", FormatMinutes(t.EstimateMinutes))
+				fmt.Fprintf(&b, " (%s)", format.Minutes(t.EstimateMinutes))
 			}
 			if t.AssigneeName != nil {
 				fmt.Fprintf(&b, " · %s", esc(*t.AssigneeName))
@@ -190,7 +191,7 @@ func (n *Notifier) sendOverdue(ctx context.Context, today string) {
 			client = *d.ClientName
 		}
 		n.fanOut(ctx, admins, func(l string) string {
-			return fmt.Sprintf(text(l, "overdue"), esc(client), esc(d.ProjectName), FormatMoney(d.RemainingCents, d.Currency), due)
+			return fmt.Sprintf(text(l, "overdue"), esc(client), esc(d.ProjectName), format.Money(d.RemainingCents, d.Currency), due)
 		})
 	}
 }
@@ -202,34 +203,4 @@ func weekKey(day string) string {
 	}
 	y, w := t.ISOWeek()
 	return fmt.Sprintf("%d-W%02d", y, w)
-}
-
-// FormatMinutes renders a duration as "5h 30m".
-func FormatMinutes(m int) string {
-	h, rest := m/60, m%60
-	switch {
-	case h == 0:
-		return fmt.Sprintf("%dm", rest)
-	case rest == 0:
-		return fmt.Sprintf("%dh", h)
-	default:
-		return fmt.Sprintf("%dh %dm", h, rest)
-	}
-}
-
-// FormatMoney renders cents as "1 250.50 EUR".
-func FormatMoney(cents int64, currency string) string {
-	whole, frac := cents/100, cents%100
-	s := fmt.Sprintf("%d", whole)
-	var b strings.Builder
-	for i, r := range s {
-		if i > 0 && (len(s)-i)%3 == 0 {
-			b.WriteByte(' ')
-		}
-		b.WriteRune(r)
-	}
-	if frac != 0 {
-		fmt.Fprintf(&b, ".%02d", frac)
-	}
-	return b.String() + " " + currency
 }

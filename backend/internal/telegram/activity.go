@@ -3,9 +3,9 @@ package telegram
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"time"
 
+	"github.com/BnBSolutions/bnb-task-manager/backend/internal/format"
 	"github.com/BnBSolutions/bnb-task-manager/backend/internal/store"
 )
 
@@ -62,7 +62,7 @@ func render(l, key string, args []any) string {
 				out[i] = formatDate(*v)
 			}
 		case Money:
-			out[i] = FormatMoney(v.Cents, v.Currency)
+			out[i] = format.Money(v.Cents, v.Currency)
 		default:
 			out[i] = a
 		}
@@ -244,9 +244,4 @@ var activityTexts = map[string]map[string]string{
 		"file_uploaded":    "📎 <b>File uploaded</b> in <b>%s</b> (%s): %s",
 		"file_deleted":     "📎 File deleted: %s",
 	},
-}
-
-// FormatPercent renders 40 as "40" and 12.5 as "12.5".
-func FormatPercent(p float64) string {
-	return strconv.FormatFloat(p, 'f', -1, 64)
 }

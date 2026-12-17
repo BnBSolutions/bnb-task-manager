@@ -3,6 +3,7 @@ package api
 import (
 	"strings"
 
+	"github.com/BnBSolutions/bnb-task-manager/backend/internal/format"
 	"github.com/BnBSolutions/bnb-task-manager/backend/internal/store"
 	"github.com/BnBSolutions/bnb-task-manager/backend/internal/telegram"
 )
@@ -56,9 +57,9 @@ func (s *Server) taskChanged(u store.User, before, t store.Task) {
 func dealTerms(d store.Deal) telegram.L {
 	return func(l string) string {
 		if d.Mode == "percent" {
-			return trimPercent(d.Percent) + "%"
+			return format.Percent(d.Percent) + "%"
 		}
-		out := telegram.Word(d.Mode)(l) + " " + telegram.FormatMoney(d.AmountCents, d.Currency)
+		out := telegram.Word(d.Mode)(l) + " " + format.Money(d.AmountCents, d.Currency)
 		if d.Recurrence == "monthly" {
 			out += " " + telegram.Word("per_month")(l)
 		}
@@ -72,11 +73,6 @@ func dealProject(d store.Deal) any {
 		return telegram.Word("no_project")
 	}
 	return d.ProjectName
-}
-
-func trimPercent(p float64) string {
-	s := telegram.FormatPercent(p)
-	return s
 }
 
 func money(cents int64, currency string) telegram.Money {
