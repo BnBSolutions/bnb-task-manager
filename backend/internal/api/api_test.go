@@ -174,6 +174,10 @@ func TestFullFlow(t *testing.T) {
 	// View-only links cannot propose.
 	c.do("POST", fmt_("/api/projects/%d/shares", p.ID), map[string]any{"access": "view"}, 201, &shares)
 	pub.do("POST", "/api/portal/"+shares[0].Token+"/tasks", map[string]any{"title": "x"}, 403, nil)
+	pub.do("GET", "/api/portal/"+shares[0].Token, nil, 200, &portal)
+	if len(portal.Tasks) != 3 { // Design, Layout and the approved blog proposal
+		t.Fatalf("view link must see every task, got %d", len(portal.Tasks))
+	}
 
 	// Project without a deadline, paid only monthly (e.g. API access): three months billed, one paid.
 	var m store.Project

@@ -51,7 +51,7 @@ export function PortalPage() {
   }
   if (!portal.data) return <Loading />;
   const p = portal.data;
-  const waiting = p.tasks.filter((x) => x.status === "proposed");
+  const waiting = p.tasks.filter((x) => x.status === "proposed" || x.status === "rejected");
   const work = p.tasks.filter((x) => x.status !== "proposed" && x.status !== "rejected");
 
   return (
@@ -95,7 +95,7 @@ export function PortalPage() {
           {work.length === 0 ? <Empty>{t("noTasks")}</Empty> : work.map((task) => <PortalTaskRow key={task.id} task={task} />)}
           {waiting.length > 0 && (
             <>
-              <h3 style={{ margin: "16px 0 6px" }}>{t("portalWaiting")}</h3>
+              <h3 style={{ margin: "16px 0 6px" }}>{t("proposals")}</h3>
               {waiting.map((task) => (
                 <PortalTaskRow key={task.id} task={task} />
               ))}

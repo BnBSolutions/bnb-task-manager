@@ -92,11 +92,8 @@ func (s *Server) handlePortal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, t := range tasks {
+		// The client sees every task of the project, proposals included.
 		mine := t.ProposedByShare != nil && *t.ProposedByShare == l.ID
-		// Proposals and rejections are only shown to the client who made them.
-		if (t.Status == "proposed" || t.Status == "rejected") && !mine {
-			continue
-		}
 		out.Tasks = append(out.Tasks, PortalTask{ID: t.ID, Title: t.Title, Description: t.Description, Stage: t.Stage,
 			Status: t.Status, EstimateMinutes: t.EstimateMinutes, PlannedDate: t.PlannedDate, Mine: mine})
 	}
